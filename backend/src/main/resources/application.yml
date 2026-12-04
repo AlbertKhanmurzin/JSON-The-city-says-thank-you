@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: city-says-thank-you
+
+server:
+  port: 8080
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+moderation:
+  checking-timeout: 60s
+  agent:
+    provider: mock

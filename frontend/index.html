@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Портал «Моя Казань» – Ваш личный путеводитель по городу!</title>
+  <meta name="description" content="Моя Казань — городской портал: новости, мероприятия, районы, сервисы и проект «Город говорит спасибо».">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/main.css">
+  <link rel="stylesheet" href="styles/home.css">
+</head>
+<body class="home-page">
+  <div class="container home-header">
+    <header class="site-header">
+      <div class="site-header__bar">
+        <a class="brand" href="index.html" aria-label="Моя Казань — на главную">
+          <span class="brand__mark"><img src="assets/logo.svg" alt=""></span>
+        </a>
+
+        <nav class="site-nav" aria-label="Главное меню">
+          <a href="index.html">Главная</a>
+          <a href="#map">Карта</a>
+          <a href="#events">Мероприятия</a>
+          <a href="#news">Новости</a>
+          <a href="#services">Сервисы</a>
+          <a href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">Проекты</a>
+        </nav>
+
+        <div class="site-header__actions">
+          <a class="btn btn--accent site-header__login" href="thanks.html">Войти</a>
+          <div class="header-menu">
+            <button class="icon-button" type="button" aria-label="Открыть меню" aria-expanded="false" data-menu-toggle>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <div class="header-menu__panel" hidden data-menu-panel>
+              <a href="index.html">Главная</a>
+              <a href="#events">Мероприятия</a>
+              <a href="#news">Новости</a>
+              <a href="#services">Сервисы</a>
+              <a href="thanks.html"><strong>Город говорит спасибо</strong></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+  </div>
+
+  <main>
+    <section class="container home-hero" aria-labelledby="hero-title">
+      <div class="home-hero__frame">
+        <video class="home-hero__video" autoplay muted loop playsinline>
+          <source src="assets/hero.mp4" type="video/mp4">
+        </video>
+        <div class="home-hero__shade"></div>
+        <div class="home-hero__content">
+          <h1 class="home-hero__title" id="hero-title">Моя Казань</h1>
+          <p class="home-hero__subtitle">Город для меня</p>
+          <form class="home-search" data-address-form>
+            <label class="sr-only" for="address">Введите адрес дома</label>
+            <input class="input" id="address" name="address" type="text" placeholder="Введите адрес дома" autocomplete="street-address">
+            <button class="btn btn--accent" type="submit">Найти</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="container banners-wrap" aria-label="Городские сервисы и подсказки">
+      <div class="banners">
+        <a class="banner banner--cyber" href="https://kiberbez.kzn.ru" target="_blank" rel="noopener noreferrer">
+          <span class="banner__title">Кибермошенники:
+как не стать
+жертвой</span>
+          <span class="banner__img"><img src="assets/banners/il_2.png" alt=""></span>
+        </a>
+
+        <a class="banner banner--thanks" href="thanks.html">
+          <span class="banner__label">Новый сервис</span>
+          <span class="banner__title">Город говорит спасибо</span>
+          <span class="banner__text">Участвуйте в городских мероприятиях, получайте баллы и обменивайте их на награды</span>
+          <span class="banner__img"><img src="assets/banners/il_4.png" alt=""></span>
+        </a>
+
+        <a class="banner banner--faq" href="#news">
+          <span class="banner__title">Подсказки, как действовать
+в различных бытовых
+ситуациях</span>
+          <span class="banner__img"><img src="assets/banners/il_3.png" alt=""></span>
+        </a>
+      </div>
+    </section>
+
+    <section class="container home-quote">
+      <div class="home-quote__inner">
+        <p class="home-quote__lead">«Наша главная задача – это коммуникация с жителями»</p>
+        <div class="home-quote__person">
+          <img src="assets/metshin.png" alt="Ильсур Раисович Метшин">
+          <div>
+            <div class="home-quote__name">Ильсур Раисович Метшин</div>
+            <div class="home-quote__role">Мэр города Казани</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="container home-grid">
+      <section class="home-panel timeline-panel" aria-labelledby="timeline-title">
+        <div class="timeline-card">
+          <div class="timeline-card__info">
+            <h2 class="timeline-card__title" id="timeline-title">Городской помощник чат-бот «Моя Казань». Ваша заявка делает город лучше</h2>
+            <a class="btn btn--white" href="https://t.me/kznhelpbot" target="_blank" rel="noopener noreferrer">Подключить</a>
+            <div class="timeline-dots" aria-hidden="true"><span class="is-active"></span><span></span><span></span></div>
+          </div>
+          <div class="timeline-card__img"><img src="assets/timeline/card-1.png" alt=""></div>
+        </div>
+      </section>
+
+      <aside class="home-panel news-panel" id="news" aria-labelledby="news-title">
+        <div class="home-panel__head">
+          <h2 id="news-title">Новости</h2>
+          <a class="btn btn--ghost btn--small" href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">Смотреть все</a>
+        </div>
+        <div class="news-list">
+          <article class="news-item">
+            <span class="news-item__tag">Спорт</span>
+            <h3 class="news-item__title">Данис Зарипов привёз Кубок Гагарина в Казань</h3>
+            <div class="news-item__meta">Сегодня · 12:35</div>
+          </article>
+          <article class="news-item">
+            <span class="news-item__tag">Спорт</span>
+            <h3 class="news-item__title">Стартовала регистрация на Казанский марафон «Туган Як»</h3>
+            <div class="news-item__meta">Сегодня · 12:28</div>
+          </article>
+          <article class="news-item">
+            <span class="news-item__tag">События</span>
+            <h3 class="news-item__title">Марафон «Добрая Казань»: как прошёл месяц добрых дел</h3>
+            <div class="news-item__meta">Вчера · 18:10</div>
+          </article>
+          <article class="news-item">
+            <span class="news-item__tag">Город</span>
+            <h3 class="news-item__title">В СК «Реабилитация» проходит месячник здорового образа жизни</h3>
+            <div class="news-item__meta">Сегодня · 10:06</div>
+          </article>
+          <article class="news-item">
+            <span class="news-item__tag">Культура</span>
+            <h3 class="news-item__title">В ДК «Вознесенский» продолжается цикл концертов</h3>
+            <div class="news-item__meta">Вчера · 15:49</div>
+          </article>
+          <article class="news-item">
+            <span class="news-item__tag">Молодёжь</span>
+            <h3 class="news-item__title">В центре «Студенческий» стартовал новый сезон встреч</h3>
+            <div class="news-item__meta">Вчера · 12:00</div>
+          </article>
+        </div>
+      </aside>
+
+      <section class="home-panel map-panel" id="map" aria-labelledby="map-title">
+        <div class="home-panel__head">
+          <h2 id="map-title">Работы на карте</h2>
+        </div>
+        <div class="map-card">
+          <img src="assets/map.png" alt="Карта городских работ">
+          <div class="map-card__bar">
+            <p>Отключения света, воды и плановые работы во дворах</p>
+            <a class="btn btn--secondary btn--small" href="https://open.kzn.ru/" target="_blank" rel="noopener noreferrer">Открыть карту</a>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="container home-events" id="events" aria-labelledby="events-title">
+      <div class="main-event-panel">
+        <div class="home-panel__head">
+          <h2 id="events-title">Крупное мероприятие</h2>
+          <a class="text-link" href="thanks.html">Все мероприятия сервиса →</a>
+        </div>
+        <a class="main-event" href="thanks.html" aria-labelledby="main-event-title">
+          <img src="assets/events/1.jpeg" alt="">
+          <div class="main-event__content">
+            <span class="main-event__badge">Городской фестиваль</span>
+            <h3 class="main-event__title" id="main-event-title">Большой городской фестиваль «Дружба народов»</h3>
+            <div class="main-event__meta">
+              <span>15 декабря</span>
+              <span>Казань, площадка у Центра семьи</span>
+              <span>Вход свободный</span>
+            </div>
+          </div>
+        </a>
+      </div>
+
+      <div class="events-panel">
+        <div class="events-cards">
+          <a class="event-card" href="thanks.html">
+            <img src="assets/events/2.jpeg" alt="">
+            <div class="event-card__body">
+              <span class="event-card__badge">Культура</span>
+              <h3 class="event-card__title">Концерт «Шараф» в КЦ «Московский»</h3>
+              <div class="event-card__meta">9 декабря · Концерт</div>
+              <div class="event-card__district">Московский</div>
+            </div>
+          </a>
+          <a class="event-card" href="thanks.html">
+            <img src="assets/events/3.jpeg" alt="">
+            <div class="event-card__body">
+              <span class="event-card__badge">Музыка</span>
+              <h3 class="event-card__title">Большой концерт Раиля Морудова в КЦ «Чулпан»</h3>
+              <div class="event-card__meta">14 декабря · Концерт</div>
+              <div class="event-card__district">Приволжский</div>
+            </div>
+          </a>
+          <a class="event-card" href="thanks.html">
+            <img src="assets/events/4.jpeg" alt="">
+            <div class="event-card__body">
+              <span class="event-card__badge">Дети</span>
+              <h3 class="event-card__title">Встреча с детским писателем А. Гимадеевой</h3>
+              <div class="event-card__meta">10 декабря · Встреча</div>
+              <div class="event-card__district">Кировский</div>
+            </div>
+          </a>
+          <a class="event-card" href="thanks.html">
+            <img src="assets/events/5.jpeg" alt="">
+            <div class="event-card__body">
+              <span class="event-card__badge">Выставка</span>
+              <h3 class="event-card__title">Открытие выставки «Городские истории»</h3>
+              <div class="event-card__meta">12 декабря · Выставка</div>
+              <div class="event-card__district">Кировский</div>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="container home-districts" aria-labelledby="districts-title">
+      <div class="districts-panel">
+        <div class="home-panel__head">
+          <h2 id="districts-title">Районы Казани</h2>
+        </div>
+        <div class="districts-grid">
+          <a class="district-card" href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">
+            <img src="assets/districts/aviastroitelny.jpeg" alt="">
+            <span class="district-card__info">
+              <span class="district-card__title">Авиастроительный</span>
+              <span class="district-card__text">Район с самолетом</span>
+            </span>
+          </a>
+          <a class="district-card" href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">
+            <img src="assets/districts/novo-savinovsky.jpeg" alt="">
+            <span class="district-card__info">
+              <span class="district-card__title">Ново-Савиновский</span>
+              <span class="district-card__text">Относительно молодой и быстроразвивающийся</span>
+            </span>
+          </a>
+          <a class="district-card" href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">
+            <img src="assets/districts/vahitovsky.jpeg" alt="">
+            <span class="district-card__info">
+              <span class="district-card__title">Вахитовский</span>
+              <span class="district-card__text">Самый популярный район среди туристов Казани</span>
+            </span>
+          </a>
+          <a class="district-card" href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">
+            <img src="assets/districts/privolzhsky.jpeg" alt="">
+            <span class="district-card__info">
+              <span class="district-card__title">Приволжский</span>
+              <span class="district-card__text">Студенческий, спортивный, медицинский</span>
+            </span>
+          </a>
+          <a class="district-card" href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">
+            <img src="assets/districts/kirovsky.jpeg" alt="">
+            <span class="district-card__info">
+              <span class="district-card__title">Кировский</span>
+              <span class="district-card__text">Самый зеленый район города</span>
+            </span>
+          </a>
+          <a class="district-card" href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">
+            <img src="assets/districts/moskovsky.jpeg" alt="">
+            <span class="district-card__info">
+              <span class="district-card__title">Московский</span>
+              <span class="district-card__text">Район парков и скверов</span>
+            </span>
+          </a>
+          <a class="district-card" href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">
+            <img src="assets/districts/sovetsky.jpeg" alt="">
+            <span class="district-card__info">
+              <span class="district-card__title">Советский</span>
+              <span class="district-card__text">Самый большой и экологически чистый район Казани</span>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="container home-services" id="services" aria-label="Сервисы">
+      <div class="services-strip">
+        <a class="service-card" href="https://uslugi.tatarstan.ru/" target="_blank" rel="noopener noreferrer">
+          <span class="service-card__img"><img src="assets/services/gosuslugi.png" alt=""></span>
+          <span class="service-card__body">
+            <span class="service-card__title">Госуслуги Республики Татарстан</span>
+            <span class="service-card__text">Справочно-информационный портал государственных и муниципальных услуг. Можно записаться на приём, оплатить услуги, счета и штрафы.</span>
+          </span>
+        </a>
+        <a class="service-card" href="https://kzn.ru/obratitsya-k-meru/internet-priemnaya/" target="_blank" rel="noopener noreferrer">
+          <span class="service-card__img"><img src="assets/services/priemnaya.png" alt=""></span>
+          <span class="service-card__body">
+            <span class="service-card__title">Интернет-приёмная мэра</span>
+            <span class="service-card__text">Интернет-приёмная официального портала органов местного самоуправления города Казани. Можно оставить обращение и записаться на приём к мэру.</span>
+          </span>
+        </a>
+        <a class="service-card" href="https://ya-shkolnik.tatar.ru/" target="_blank" rel="noopener noreferrer">
+          <span class="service-card__img"><img src="assets/services/shkolnik.png" alt=""></span>
+          <span class="service-card__body">
+            <span class="service-card__title">Я школьник</span>
+            <span class="service-card__text">Цифровой помощник школьника и дневник «в кармане». Школьники следят за динамикой своей успеваемости и получают рекомендации по предметам.</span>
+          </span>
+        </a>
+        <a class="service-card" href="https://locolo.tatarstan.ru/" target="_blank" rel="noopener noreferrer">
+          <span class="service-card__img"><img src="assets/services/lokolo.png" alt=""></span>
+          <span class="service-card__body">
+            <span class="service-card__title">Локоло</span>
+            <span class="service-card__text">Бесплатное приложение для решения жилищных вопросов с соседями, УК и бизнесом.</span>
+          </span>
+        </a>
+        <a class="service-card" href="https://open.kzn.ru/" target="_blank" rel="noopener noreferrer">
+          <span class="service-card__img"><img src="assets/services/otkrytaya-kazan.jpeg" alt=""></span>
+          <span class="service-card__body">
+            <span class="service-card__title">Открытая Казань</span>
+            <span class="service-card__text">Помощник жителя для удобного и быстрого решения вопросов в сфере ЖКХ. Здесь можно рассказать о любых неисправностях, возникших в доме или во дворе.</span>
+          </span>
+        </a>
+        <a class="service-card" href="https://parkingkzn.ru/ru/" target="_blank" rel="noopener noreferrer">
+          <span class="service-card__img"><img src="assets/services/parkingi.png" alt=""></span>
+          <span class="service-card__body">
+            <span class="service-card__title">Парковки</span>
+            <span class="service-card__text">Карта муниципальных парковок Казани. Оплатить парковку можно на сайте или в приложении.</span>
+          </span>
+        </a>
+        <a class="service-card" href="https://artists.kzn.ru/" target="_blank" rel="noopener noreferrer">
+          <span class="service-card__img"><img src="assets/services/art-prospekt.png" alt=""></span>
+          <span class="service-card__body">
+            <span class="service-card__title">Арт-проспект</span>
+            <span class="service-card__text">Открытая онлайн-система, где представители творческих жанров могут бронировать места для своих выступлений на открытых площадках Казани.</span>
+          </span>
+        </a>
+        <a class="service-card" href="https://kzn.ru/personal/fine/" target="_blank" rel="noopener noreferrer">
+          <span class="service-card__img"><img src="assets/services/shtrafy.png" alt=""></span>
+          <span class="service-card__body">
+            <span class="service-card__title">Штрафы</span>
+            <span class="service-card__text">Раздел на сайте мэрии, где можно оплатить штрафы от админкомиссии: безбилетный проезд, нарушения парковки и организации уличной торговли, освещения и т.д.</span>
+          </span>
+        </a>
+        <a class="service-card" href="https://t.me/kznhelpbot" target="_blank" rel="noopener noreferrer">
+          <span class="service-card__img"><img src="assets/services/bot.jpeg" alt=""></span>
+          <span class="service-card__body">
+            <span class="service-card__title">Бот Моя Казань</span>
+            <span class="service-card__text">Это городской помощник чат-бот «Моя Казань». Жители оставляют заявку, город становится лучше. Бот создан мэрией Казани.</span>
+          </span>
+        </a>
+        <a class="service-card" href="https://t.me/KZN_ADMKOM_bot" target="_blank" rel="noopener noreferrer">
+          <span class="service-card__img"><img src="assets/services/moi-shtrafy.jpeg" alt=""></span>
+          <span class="service-card__body">
+            <span class="service-card__title">Мои штрафы</span>
+            <span class="service-card__text">Это бот для проверки штрафов административной комиссии: неуплата платной муниципальной парковки, размещение транспорта на озеленённой территории, перевозка сыпучих грузов без полога.</span>
+          </span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__top">
+      <div class="site-footer__info">
+        <p>Экосистема цифровых сервисов для жителей и гостей Казани.</p>
+        <p>Новости, мероприятия, уведомления об отключениях и проводимых работах — всё в одном портале.</p>
+        <p class="site-footer__metshin">Проект создан при поддержке мэра Казани <a href="https://metshin.ru/" target="_blank" rel="noopener noreferrer">Ильсура Метшина</a></p>
+      </div>
+      <nav class="site-footer__nav" aria-label="Навигация портала">
+        <a href="#map">Карта</a>
+        <a href="#services">Сервисы</a>
+        <a href="#events">Мероприятия</a>
+        <a href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">Проекты</a>
+        <a href="#news">Новости</a>
+        <a href="https://uslugi.tatarstan.ru/" target="_blank" rel="noopener noreferrer">Услуги</a>
+        <a href="thanks.html">Город говорит спасибо</a>
+        <a href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">Часто задаваемые вопросы</a>
+      </nav>
+      <div class="site-footer__dispatcher">
+        <div>
+          <p>Единая дежурно-диспетчерская служба</p>
+          <a href="tel:+78432364123">+7 (843) 236-41-23</a>
+        </div>
+        <div>
+          <p>Единый колл-центр</p>
+          <a href="tel:+78432227222">+7 (843) 222-72-22</a>
+        </div>
+        <div>
+          <p>Техническая поддержка</p>
+          <a href="mailto:my@kzn.ru">my@kzn.ru</a>
+        </div>
+      </div>
+    </div>
+    <div class="site-footer__bottom">
+      <a class="site-footer__logo" href="index.html">
+        <span class="brand__mark"><img src="assets/logo.svg" alt=""></span>
+        <span>Моя Казань</span>
+      </a>
+      <div class="site-footer__policy">
+        <a href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">Пользовательское соглашение</a>
+        <a href="https://kzn.ru/" target="_blank" rel="noopener noreferrer">Политика конфиденциальности</a>
+      </div>
+      <div class="site-footer__social">
+        <a href="https://t.me/kzn_official" target="_blank" rel="noopener noreferrer" aria-label="Telegram">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 0 0-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38Z" fill="currentColor"/>
+          </svg>
+        </a>
+        <a href="https://vk.com/kzn" target="_blank" rel="noopener noreferrer" aria-label="ВКонтакте">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M2.476 2.976C1 4.452 1 6.828 1 11.58v.84c0 4.752 0 7.128 1.476 8.604S6.328 22.5 11.08 22.5h.84c4.752 0 7.128 0 8.604-1.476S22 17.172 22 12.42v-.84c0-4.752 0-7.128-1.476-8.604S16.672 1.5 11.92 1.5h-.84c-4.752 0-7.128 0-8.604 1.476Zm2.068 4.912H6.94c.079 4.007 1.846 5.704 3.247 6.055V7.888h2.257v3.456c1.383-.149 2.835-1.724 3.325-3.456h2.258a6.67 6.67 0 0 1-3.072 4.357 6.9 6.9 0 0 1 3.596 4.384h-2.485a4.32 4.32 0 0 0-3.622-3.124v3.124h-.271c-4.786 0-7.516-3.282-7.63-8.741Z" fill="currentColor"/>
+          </svg>
+        </a>
+        <a href="https://max.ru/kzn" target="_blank" rel="noopener noreferrer" aria-label="MAX">
+          <svg viewBox="0 0 720 720" fill="none" aria-hidden="true">
+            <path d="M350.4 9.6C141.8 20.5 4.1 184.1 12.8 390.4c3.8 90.3 40.1 168 48.7 253.7 2.2 22.2-4.2 49.6 21.4 59.3 31.5 11.9 79.8-8.1 106.2-26.4 9-6.1 17.6-13.2 24.2-22 27.3 18.1 53.2 35.6 85.7 43.4 143.1 34.3 299.9-44.2 369.6-170.3C799.6 291.2 622.5-4.6 350.4 9.6m-81 494.4c-11.3 8.8-22.2 20.8-34.7 27.7-18.1 9.7-23.7-.4-30.5-16.4-21.4-50.9-24-137.6-11.5-190.9 16.8-72.5 72.9-136.3 150-143.1 78-6.9 150.4 32.7 183.1 104.2 72.4 159.1-112.9 316.2-256.4 218.6Z" fill="currentColor"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast-stack" data-toast-stack aria-live="polite"></div>
+  <script type="module" src="js/home.js"></script>
+</body>
+</html>

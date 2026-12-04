@@ -1,0 +1,115 @@
+/*
+ * Портал «Моя Казань» (https://my.kzn.ru/) — фирменные токены.
+ * Источник: сохранённая главная страница (снимок от 03.12.2026), блок :root.
+ * Значения перенесены как есть, без правок. Имена переменных — оригинальные.
+ */
+
+:root {
+  /* Сетка страницы */
+  --page-width: 1440px;
+  --page-height: calc(var(--vh, 1vh) * 100);
+
+  /* Фоны */
+  --bg-main: #e6eaee;
+  --bg-footer: #dfe5ed;
+  --bg-container: #f4f6f7;
+  --bg-on-container: #fff;
+  --bg-overlay: rgba(0, 0, 0, 0.4);
+
+  /* Ячейки */
+  --cell-bg: #fff;
+  --cell-hovered: #f0f4f6;
+
+  /* Акцент */
+  --accent-color: #2863d8;
+
+  /* Кнопки */
+  --button-outline: #051342;
+  --button-accent-default: #2863d8;
+  --button-accent-hovered: #4582fe;
+  --button-accent-focused: #d9d9d9;
+  --button-accent-disabled: #97adda;
+  --button-accent-pressed: #2550a5;
+  --button-secondary-main: #e8edf5;
+  --button-third-hovered: #e8edf5;
+  --button-third-pressed: #d8dde6;
+  --button-fourth-main: #fff;
+  --button-fourth-disabled: #f4f6f7;
+  --button-fourth-pressed: #f4f6f7;
+
+  /* Поля ввода */
+  --labels-main: #e4eaf5;
+  --input-main: #e8edf5;
+  --input-hovered: #d8dde6;
+  --input-focused: #7c879f;
+  --input-mistake: #ea703c;
+
+  /* Переключатели */
+  --switcher-off-bg: #bfc6d8;
+  --switcher-on-bg: #8ad49f;
+  --switcher-active-circle: #fff;
+  --switcher-passive-circle: #dfe5ed;
+  --switcher-disabled-bg: #f4f6f7;
+
+  /* Текст */
+  --text-main: #051342;
+  --text-secondary: #7c879f;
+  --text-disabled: #bfc6d8;
+  --text-inversed: #fff;
+  --text-hovered: #2863d8;
+  --text-hovered-on-dark: #7496ff;
+  --text-input-default: #7c879f;
+  --text-input-filled: #051342;
+  --text-input-disabled: #bfc6d8;
+
+  /* Подписи */
+  --label-on-image: rgba(5, 11, 34, 0.7);
+  --label-white: #fff;
+  --label-time: #f4f6f7;
+
+  /* Таймлайн */
+  --timeline-filled: #fff;
+  --timeline-empty: hsla(0, 0%, 100%, 0.4);
+
+  /* Баннеры */
+  --banner-1: #d9d9d9;
+  --banner-2: linear-gradient(180deg, #6597fd, #4f76c5);
+  --banner-3: linear-gradient(180deg, #bb8ede, #986cb4);
+  --banner-4: linear-gradient(180deg, #f59b67, #cc7240);
+  --banner-5: linear-gradient(180deg, #e06262, #a34259);
+  --banner-6: linear-gradient(180deg, #95be52, #6f9a4d);
+  --banner-7: linear-gradient(180deg, #75c69a, #34a18e);
+  --cards-gradient: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.8));
+  --cards-darken50: rgba(0, 0, 0, 0.5);
+  --cards-darken30: rgba(0, 0, 0, 0.3);
+
+  /* Типы работ */
+  --worktype-water: #3a99dd;
+  --worktype-gas: #37c9c9;
+  --worktype-electricity: #e6d536;
+  --worktype-heat: #ea703c;
+  --worktype-road: #ea9a3c;
+  --worktype-yard: #ab45bb;
+  --worktype-park: #20a33d;
+  --worktype-house: #2863d8;
+  --worktype-facility: #6745c7;
+  --worktype-renovation: #4e6c54;
+
+  /* Пины на карте */
+  --pin-darken20: rgba(0, 0, 0, 0.2);
+  --pin-main: #fff;
+  --pin-second: #2863d8;
+
+  /* Календарь */
+  --calendar-pinned: #2863d8;
+  --calendar-darken07: rgba(104, 122, 168, 0.07);
+  --calendar-disabled: rgba(0, 66, 105, 0.07);
+
+  /* Тени и переходы */
+  --shadow-m: 0px 2px 8px rgba(7, 53, 73, 0.06);
+  --shadow-l: 0px 4px 20px rgba(0, 0, 0, 0.14);
+  --shadow-xl: 0px 8px 32px rgba(0, 0, 0, 0.08);
+  --transition-time: 0.3s;
+  --transition-function: ease-in-out;
+  --transition: var(--transition-time) var(--transition-function);
+}

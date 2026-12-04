@@ -1,0 +1,19 @@
+package ru.kazan.citythanks.identity.domain;
+
+public enum Permission {
+
+    CATALOG_VIEW,
+    EVENT_PARTICIPATE,
+    REWARD_REDEEM,
+
+    EVENT_CREATE,
+    EVENT_EDIT_OWN,
+    EVENT_VIEW_OWN,
+    QR_GENERATE_OWN,
+
+    MODERATION_VIEW_ALL,
+    MODERATION_DIFF_VIEW,
+    MODERATION_DECIDE,
+    AGENT_INSIGHTS_VIEW,
+    AUDIT_VIEW
+}

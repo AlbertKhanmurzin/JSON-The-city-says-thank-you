@@ -1,0 +1,100 @@
+<svg
+  width="48"
+  height="65"
+  viewBox="0 0 48 65"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <rect
+    x="12"
+    y="41"
+    width="24"
+    height="24"
+    rx="12"
+    fill="#000000"
+    fill-opacity="0.2"
+  />
+  <rect
+    x="15.999999"
+    y="45"
+    width="16"
+    height="16"
+    rx="8"
+    fill="#ea703c"
+  />
+  <rect
+    x="0"
+    y="0"
+    width="48"
+    height="48"
+    rx="12"
+    fill="#ffffff"
+  />
+  <rect
+    x="4"
+    y="4"
+    width="40"
+    height="40"
+    rx="8"
+    fill="#ea703c"
+  />
+  <g
+    filter="url(#filter2_d_6549_145737)"
+    id="g4"
+    transform="translate(-19.999999,-15.999999)">
+    <path
+      d="m 49.8327,44.167 c 1.0083,0 2.5,-0.6667 2.5,-2.5 0,-1.8333 -1.4917,-2.5 -2.5,-2.5 H 48.166 v -1.6667 h 1.6667 c 1.8333,0 2.5,-1.4916 2.5,-2.5 0,-1.8333 -1.4917,-2.5 -2.5,-2.5 H 48.166 V 31.667 h -0.8333 v 0.8333 H 40.666 V 31.667 h -0.8333 v 0.8333 H 35.666 v 1.6667 h 4.1667 v 1.6667 H 38.166 c -1.0083,0 -2.5,0.6666 -2.5,2.5 0,1.8333 1.4917,2.5 2.5,2.5 h 1.6667 v 1.6666 H 38.166 c -1.0083,0 -2.5,0.6667 -2.5,2.5 0,1.8334 1.4917,2.5 2.5,2.5 h 1.6667 v 0.8334 h 0.8333 v -0.8334 h 6.6667 v 0.8334 h 0.8333 v -0.8334 h 4.1667 V 45.8337 H 48.166 V 44.167 Z m 0,-3.3333 c 0.375,0 0.8333,0.1583 0.8333,0.8333 0,0.675 -0.4583,0.8333 -0.8333,0.8333 H 48.166 v -1.6666 z m -2.5,-1.6667 H 40.666 v -1.6667 h 6.6667 z m 2.5,-5 c 0.375,0 0.8333,0.1667 0.8333,0.8333 0,0.375 -0.1583,0.8334 -0.8333,0.8334 H 48.166 V 34.167 Z m -9.1667,0 h 6.6667 v 1.6667 H 40.666 Z m -2.5,5 c -0.375,0 -0.8333,-0.1583 -0.8333,-0.8333 0,-0.675 0.4583,-0.8334 0.8333,-0.8334 h 1.6667 v 1.6667 z m 2.5,1.6667 h 6.6667 v 1.6666 H 40.666 Z m -2.5,5 c -0.375,0 -0.8333,-0.1584 -0.8333,-0.8334 0,-0.675 0.4583,-0.8333 0.8333,-0.8333 h 1.6667 v 1.6667 z m 9.1667,0 H 40.666 V 44.167 h 6.6667 z"
+      fill="#ffffff"
+    />
+  </g>
+  <path
+    d="m 30.364,47.636401 -4.9498,4.9498 c -0.781,0.781 -2.0474,0.781 -2.828399,0 l -4.9498,-4.9498 z"
+    fill="#ffffff"
+  />
+  <defs>
+    <filter
+      id="filter2_d_6549_145737"
+      x="30"
+      y="30"
+      width="28"
+      height="28"
+      filterUnits="userSpaceOnUse"
+      color-interpolation-filters="sRGB">
+      <feFlood
+        flood-opacity="0"
+        result="BackgroundImageFix"
+        id="feFlood9" />
+      <feColorMatrix
+        in="SourceAlpha"
+        type="matrix"
+        values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+        result="hardAlpha"
+        id="feColorMatrix9" />
+      <feOffset
+        dy="4"
+        id="feOffset9" />
+      <feGaussianBlur
+        stdDeviation="2"
+        id="feGaussianBlur9" />
+      <feComposite
+        in2="hardAlpha"
+        operator="out"
+        id="feComposite9" />
+      <feColorMatrix
+        type="matrix"
+        values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"
+        id="feColorMatrix10" />
+      <feBlend
+        mode="normal"
+        in2="BackgroundImageFix"
+        result="effect1_dropShadow_6549_145737"
+        id="feBlend10" />
+      <feBlend
+        mode="normal"
+        in="SourceGraphic"
+        in2="effect1_dropShadow_6549_145737"
+        result="shape"
+        id="feBlend11" />
+    </filter>
+  </defs>
+</svg>
