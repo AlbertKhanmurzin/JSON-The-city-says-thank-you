@@ -42,7 +42,7 @@ class DemoDataSeederCustomAgentTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-заявка на проверку')].activeDecision.verdict")
                         .value("REVIEW"))
-                .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-заявка без вопросов')].agentNoIssues")
+                .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-заявка, допущенная ИИ')].agentNoIssues")
                         .value(true))
                 .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-нарушение правил')].activeDecision.verdict")
                         .value("DENY"));

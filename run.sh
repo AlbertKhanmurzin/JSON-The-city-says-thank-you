@@ -45,7 +45,12 @@ case "$MODE" in
             echo "Запустите Ollama и повторите: ollama serve" >&2
             exit 1
         fi
-        if ! printf '%s' "$OLLAMA_TAGS" | tr -d ' ' | grep -Fq "\"name\":\"$OLLAMA_MODEL\""; then
+        OLLAMA_MODEL_RESOLVED="$OLLAMA_MODEL"
+        case "${OLLAMA_MODEL##*/}" in
+            *:*) ;;
+            *) OLLAMA_MODEL_RESOLVED="$OLLAMA_MODEL:latest" ;;
+        esac
+        if ! printf '%s' "$OLLAMA_TAGS" | tr -d ' ' | grep -Fq "\"name\":\"$OLLAMA_MODEL_RESOLVED\""; then
             echo "Модель $OLLAMA_MODEL не найдена в Ollama." >&2
             echo "Установите её: ollama pull $OLLAMA_MODEL" >&2
             exit 1
@@ -53,10 +58,10 @@ case "$MODE" in
 
         AGENT_ARGS=" --moderation.agent.provider=ollama"
         AGENT_ARGS+=" --moderation.agent.ollama.base-url=$OLLAMA_BASE_URL"
-        AGENT_ARGS+=" --moderation.agent.ollama.model=$OLLAMA_MODEL"
+        AGENT_ARGS+=" --moderation.agent.ollama.model=$OLLAMA_MODEL_RESOLVED"
         # Реальная модель проверяет демо-мероприятия дольше mock.
         AGENT_ARGS+=" --moderation.demo.seed-timeout=$OLLAMA_SEED_TIMEOUT"
-        echo "LLM: Ollama ($OLLAMA_MODEL, $OLLAMA_BASE_URL)"
+        echo "LLM: Ollama ($OLLAMA_MODEL_RESOLVED, $OLLAMA_BASE_URL)"
         ;;
     openai)
         if [ -z "${OPENAI_API_KEY:-}" ]; then

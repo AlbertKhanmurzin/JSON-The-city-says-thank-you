@@ -60,7 +60,7 @@ class DemoDataSeederTest {
                         .header("X-Demo-User", "moderator"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-заявка на проверку')]", hasSize(1)))
-                .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-заявка без вопросов')].agentNoIssues")
+                .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-заявка, допущенная ИИ')].agentNoIssues")
                         .value(true))
                 .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-нарушение правил')]", hasSize(1)))
                 .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-опрос о благоустройстве')].isNew")

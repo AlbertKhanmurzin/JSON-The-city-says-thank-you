@@ -251,7 +251,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         ensureReviewSample(reviewId);
 
         String pendingId = createEvent(new EventVersionDraft(
-                "Демо-заявка без вопросов",
+                "Демо-заявка, допущенная ИИ",
                 "Типовая заявка, ожидает решения модератора.",
                 null,
                 10,

@@ -82,7 +82,7 @@ function queueCard(item) {
         <div class="row" style="gap:6px">
           ${item.bucket === 'NEW' && item.isNew ? '<span class="pill pill--danger">Не просмотрено</span>' : ''}
           ${item.bucket === 'NEW' && item.isChanged ? '<span class="pill pill--warning">Изменено</span>' : ''}
-          ${item.agentNoIssues ? '<span class="pill pill--success">Нет вопросов</span>' : ''}
+          ${item.agentNoIssues ? '<span class="pill pill--success">Допущен ИИ</span>' : ''}
         </div>
         <span class="muted tiny">v${item.currentVersion}</span>
       </div>
@@ -451,13 +451,13 @@ export async function renderModerationDetail(ctx, eventId) {
       <div class="row">
         <span class="${outcome.className}">${escapeHtml(outcome.label)}</span>
         ${decision ? `<span class="pill">${escapeHtml(sourceLabel(decision.source))}</span>` : ''}
-        ${item.agentNoIssues ? '<span class="pill pill--success">Агент: вопросов нет</span>' : ''}
+        ${item.agentNoIssues ? '<span class="pill pill--success">Допущен ИИ</span>' : ''}
         <a class="btn btn--secondary btn--small" href="#/moderation">${icon('arrow', 16)} Назад</a>
       </div>
     </div>
 
     ${!decision && item.bucket !== 'FINISHED' ? '<div class="alert" style="margin-bottom:16px"><strong>Проверка выполняется</strong>Решение станет доступно после завершения автоматической проверки.</div>' : ''}
-    ${decision?.source === 'AGENT' && decision?.verdict === 'ALLOW' ? '<div class="alert alert--success" style="margin-bottom:16px"><strong>Мероприятие ждёт публикации</strong>ИИ-агент не нашёл вопросов, но публикация произойдёт только после вашего решения «Разрешить».</div>' : ''}
+    ${decision?.source === 'AGENT' && decision?.verdict === 'ALLOW' ? '<div class="alert alert--success" style="margin-bottom:16px"><strong>Мероприятие ждёт публикации</strong>ИИ-агент не выявил проблем, но публикация произойдёт только после вашего решения «Разрешить».</div>' : ''}
     ${decision?.source === 'AGENT' && decision?.verdict === 'REVIEW' ? '<div class="alert alert--warning" style="margin-bottom:16px"><strong>Нужно ваше решение</strong>Агент отправил заявку в новые. Ознакомьтесь с рисками и примите решение.</div>' : ''}
     ${item.bucket === 'FINISHED' ? '<div class="alert" style="margin-bottom:16px"><strong>Мероприятие завершено</strong>Карточка доступна для разбора жалоб и просмотра истории решений.</div>' : ''}
 
