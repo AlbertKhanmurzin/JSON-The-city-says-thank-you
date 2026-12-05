@@ -23,6 +23,73 @@ import {
 let moderationIncludeFinished = false;
 let moderationGroup = 'ALL';
 let moderationType = 'ALL';
+let moderationRefreshTimer = null;
+let moderationRefreshGeneration = 0;
+
+const MODERATION_REFRESH_MS = 4000;
+
+function stopModerationAutoRefresh() {
+  if (moderationRefreshTimer !== null) {
+    window.clearTimeout(moderationRefreshTimer);
+    moderationRefreshTimer = null;
+  }
+}
+
+function queueSignature(events) {
+  return JSON.stringify(events.map((item) => ({
+    id: item.id,
+    version: item.currentVersion,
+    seenVersion: item.moderatorSeenVersion,
+    isNew: item.isNew,
+    isChanged: item.isChanged,
+    group: item.group,
+    agentNoIssues: item.agentNoIssues,
+    decisionId: item.activeDecision?.id ?? null,
+    verdict: item.activeDecision?.verdict ?? null,
+    source: item.activeDecision?.source ?? null,
+    participations: item.participationsCount,
+    registrations: item.registrationsCount,
+  })));
+}
+
+// Новое мероприятие появляется в очереди после ответа агента, поэтому обновляем список сами.
+function scheduleModerationAutoRefresh(ctx, events, generation) {
+  stopModerationAutoRefresh();
+  const signature = queueSignature(events);
+
+  const poll = async () => {
+    moderationRefreshTimer = null;
+    if (generation !== moderationRefreshGeneration || window.location.hash !== '#/moderation') {
+      return;
+    }
+    if (document.visibilityState === 'hidden') {
+      moderationRefreshTimer = window.setTimeout(poll, MODERATION_REFRESH_MS);
+      return;
+    }
+
+    let fresh;
+    try {
+      fresh = await api(`/moderation/events?group=ALL&includeFinished=${moderationIncludeFinished}`);
+    } catch {
+      if (generation === moderationRefreshGeneration) {
+        moderationRefreshTimer = window.setTimeout(poll, MODERATION_REFRESH_MS);
+      }
+      return;
+    }
+
+    if (generation !== moderationRefreshGeneration || window.location.hash !== '#/moderation') {
+      return;
+    }
+    const freshEvents = Array.isArray(fresh) ? fresh : [];
+    if (queueSignature(freshEvents) !== signature) {
+      renderModerationList(ctx);
+      return;
+    }
+    moderationRefreshTimer = window.setTimeout(poll, MODERATION_REFRESH_MS);
+  };
+
+  moderationRefreshTimer = window.setTimeout(poll, MODERATION_REFRESH_MS);
+}
 
 function accessDenied() {
   return `
@@ -88,6 +155,8 @@ function queueCard(item) {
 }
 
 export async function renderModerationList(ctx) {
+  stopModerationAutoRefresh();
+  const generation = ++moderationRefreshGeneration;
   if (!ctx.me.permissions.includes('MODERATION_VIEW_ALL')) {
     document.querySelector('[data-view]').innerHTML = accessDenied();
     return;
@@ -100,7 +169,12 @@ export async function renderModerationList(ctx) {
   try {
     events = await api(`/moderation/events?group=ALL&includeFinished=${moderationIncludeFinished}`);
   } catch (error) {
-    view.innerHTML = emptyState('Не удалось загрузить очередь', error.message);
+    if (generation === moderationRefreshGeneration) {
+      view.innerHTML = emptyState('Не удалось загрузить очередь', error.message);
+    }
+    return;
+  }
+  if (generation !== moderationRefreshGeneration) {
     return;
   }
   events = Array.isArray(events) ? events : [];
@@ -179,6 +253,8 @@ export async function renderModerationList(ctx) {
     renderModerationList(ctx);
   });
   view.querySelector('[data-refresh-queue]')?.addEventListener('click', () => renderModerationList(ctx));
+
+  scheduleModerationAutoRefresh(ctx, events, generation);
 }
 
 function riskFlagsBlock(decision) {
