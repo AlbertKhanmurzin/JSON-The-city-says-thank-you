@@ -56,12 +56,15 @@ class DemoDataSeederTest {
                         hasSize(1)))
                 .andExpect(jsonPath("$.participations[?(@.eventTitle == 'Опрос о велодорожках')]", hasSize(1)));
 
-        mockMvc.perform(get("/api/v1/moderation/events").header("X-Demo-User", "moderator"))
+        mockMvc.perform(get("/api/v1/moderation/events").param("includeFinished", "true")
+                        .header("X-Demo-User", "moderator"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-заявка на проверку')]", hasSize(1)))
                 .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-заявка без вопросов')].agentNoIssues")
                         .value(true))
-                .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-нарушение правил')]", hasSize(1)));
+                .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-нарушение правил')]", hasSize(1)))
+                .andExpect(jsonPath("$[?(@.currentVersionData.title == 'Демо-опрос о благоустройстве')].isNew")
+                        .value(false));
 
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk());

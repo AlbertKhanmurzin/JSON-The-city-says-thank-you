@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.fail;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -94,6 +95,8 @@ class ModerationCabinetApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem(earlier)))
                 .andExpect(jsonPath("$[*].id", hasItem(later)))
+                .andExpect(jsonPath("$[?(@.id == '" + earlier + "')].bucket", hasItem("NEW")))
+                .andExpect(jsonPath("$[?(@.id == '" + later + "')].bucket", hasItem("NEW")))
                 .andReturn();
         List<String> ids = JsonPath.read(list.getResponse().getContentAsString(), "$[*].id");
         assertThat(ids.indexOf(earlier)).isLessThan(ids.indexOf(later));
@@ -103,7 +106,8 @@ class ModerationCabinetApiTest {
                         .param("group", "PRIORITY"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem(review)))
-                .andExpect(jsonPath("$[*].group", hasItem("PRIORITY")));
+                .andExpect(jsonPath("$[*].group", hasItem("PRIORITY")))
+                .andExpect(jsonPath("$[?(@.id == '" + review + "')].bucket", hasItem("NEW")));
 
         mockMvc.perform(get("/api/v1/moderation/events")
                         .header("X-Demo-User", MODERATOR)
@@ -118,22 +122,94 @@ class ModerationCabinetApiTest {
     }
 
     @Test
-    void hidesFinishedSupervisionButShowsPriorityAndIncludeFinished() throws Exception {
+    void hidesFinishedByDefaultAndReturnsThemInFinishedBucket() throws Exception {
         String finished = createEventImmediatelyDenied("Прошедшее DENY-ME");
-        String priority = createEventAndAwait(
+        String upcoming = createEventAndAwait(
                 qrPayload("Будущее REVIEW-ME", "2026-12-25T09:00:00Z", "2026-12-25T11:00:00Z", null),
                 "NEEDS_REVISION");
 
         mockMvc.perform(get("/api/v1/moderation/events").header("X-Demo-User", MODERATOR))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id", hasItem(priority)))
+                .andExpect(jsonPath("$[*].id", hasItem(upcoming)))
                 .andExpect(jsonPath("$[*].id", org.hamcrest.Matchers.not(hasItem(finished))));
 
         mockMvc.perform(get("/api/v1/moderation/events")
                         .header("X-Demo-User", MODERATOR)
                         .param("includeFinished", "true"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id", hasItem(finished)));
+                .andExpect(jsonPath("$[*].id", hasItem(finished)))
+                .andExpect(jsonPath("$[?(@.id == '" + finished + "')].bucket", hasItem("FINISHED")))
+                .andExpect(jsonPath("$[?(@.id == '" + finished + "')].group", hasItem("SUPERVISION")));
+    }
+
+    @Test
+    void separatesNewProcessedAndAutoDeniedBucketsAndKeepsProcessedAccessible() throws Exception {
+        String pending = createEventAndAwait(
+                qrPayload("Новая ALLOW-ME", "2026-12-20T09:00:00Z", "2026-12-20T11:00:00Z", null),
+                "PENDING_MODERATION");
+        String processed = createEventAndAwait(
+                qrPayload("Опубликованная ALLOW-ME", "2026-12-21T09:00:00Z", "2026-12-21T11:00:00Z", null),
+                "PENDING_MODERATION");
+        decide(processed, """
+                {"expectedVersion":1,"verdict":"ALLOW"}
+                """);
+        String autoDenied = createEventAndAwait(
+                qrPayload("Автоматически DENY-ME", "2026-12-23T09:00:00Z", "2026-12-23T11:00:00Z", null),
+                "DENIED");
+
+        mockMvc.perform(get("/api/v1/moderation/events")
+                        .header("X-Demo-User", MODERATOR)
+                        .param("includeFinished", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '" + pending + "')].bucket", hasItem("NEW")))
+                .andExpect(jsonPath("$[?(@.id == '" + processed + "')].bucket", hasItem("PROCESSED")))
+                .andExpect(jsonPath("$[?(@.id == '" + autoDenied + "')].bucket", hasItem("PROCESSED")));
+
+        mockMvc.perform(get("/api/v1/moderation/events/{id}", processed).header("X-Demo-User", MODERATOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bucket").value("PROCESSED"))
+                .andExpect(jsonPath("$.activeDecision.source").value("MODERATOR"))
+                .andExpect(jsonPath("$.activeDecision.verdict").value("ALLOW"));
+
+        decide(processed, """
+                {"expectedVersion":1,"verdict":"DENY","reason":"Отзыв после жалобы"}
+                """);
+
+        mockMvc.perform(get("/api/v1/moderation/events")
+                        .header("X-Demo-User", MODERATOR)
+                        .param("includeFinished", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '" + processed + "')].bucket", hasItem("PROCESSED")))
+                .andExpect(jsonPath("$[?(@.id == '" + processed + "')].activeDecision.verdict",
+                        hasItem("DENY")));
+    }
+
+    @Test
+    void includesCheckingEventsInNewBucketWithoutDecisionFormData() throws Exception {
+        doAnswer(invocation -> {
+            Thread.sleep(1000);
+            return new AgentResponse(
+                    "ALLOW",
+                    "Мероприятие не вызывает вопросов.",
+                    "Нарушений не найдено.",
+                    List.of(),
+                    null
+            );
+        }).when(moderationAgent).assess(any());
+
+        String checking = createEvent(
+                qrPayload("Проверяется CHECKING-ME", "2026-12-24T09:00:00Z", "2026-12-24T11:00:00Z", null));
+
+        mockMvc.perform(get("/api/v1/moderation/events")
+                        .header("X-Demo-User", MODERATOR)
+                        .param("includeFinished", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '" + checking + "')].bucket", hasItem("NEW")));
+
+        mockMvc.perform(get("/api/v1/moderation/events/{id}", checking).header("X-Demo-User", MODERATOR))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bucket").value("NEW"))
+                .andExpect(jsonPath("$.activeDecision").doesNotExist());
     }
 
     @Test
@@ -152,6 +228,7 @@ class ModerationCabinetApiTest {
                         .value("https://cdn.example.com/events/review.jpg"))
                 .andExpect(jsonPath("$.currentVersionData.surveyQuestions", hasSize(1)))
                 .andExpect(jsonPath("$.group").value("PRIORITY"))
+                .andExpect(jsonPath("$.bucket").value("NEW"))
                 .andExpect(jsonPath("$.agentNoIssues").value(false));
 
         mockMvc.perform(get("/api/v1/organizer/events/{id}", eventId).header("X-Demo-User", ORGANIZER))
@@ -175,6 +252,7 @@ class ModerationCabinetApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.agentNoIssues").value(true))
                 .andExpect(jsonPath("$.group").value("SUPERVISION"))
+                .andExpect(jsonPath("$.bucket").value("NEW"))
                 .andExpect(jsonPath("$.activeDecision.verdict").value("ALLOW"))
                 .andExpect(jsonPath("$.activeDecision.source").value("AGENT"));
     }
@@ -248,6 +326,14 @@ class ModerationCabinetApiTest {
         String eventId = createEvent(payload);
         awaitStatus(eventId, expectedStatus);
         return eventId;
+    }
+
+    private void decide(String eventId, String body) throws Exception {
+        mockMvc.perform(post("/api/v1/moderation/events/{id}/decisions", eventId)
+                        .header("X-Demo-User", MODERATOR)
+                        .contentType(APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk());
     }
 
     private String createEventImmediatelyDenied(String title) throws Exception {

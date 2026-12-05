@@ -54,8 +54,8 @@
 | `GET /api/v1/catalog/events/{id}` | `CATALOG_VIEW` (Все) | Карточка опубликованного мероприятия (со слотами, окном и статусом участия) |
 | `POST /api/v1/events/{id}/survey-submissions` | `EVENT_PARTICIPATE` (Житель) | Отправка ответов на опрос (`SURVEY`) → автоподтверждение и баллы |
 | `POST /api/v1/events/{id}/secret-word-submissions` | `EVENT_PARTICIPATE` (Житель) | Подтверждение присутствия секретным словом (`SECRET_WORD`) → автоподтверждение и баллы |
-| `POST /api/v1/events/{id}/registrations` | `EVENT_PARTICIPATE` (Житель) | Предварительная запись на `QR`-мероприятие (до `startsAt`) |
-| `DELETE /api/v1/events/{id}/registrations/me` | `EVENT_PARTICIPATE` (Житель) | Отмена своей записи на `QR`-мероприятие (до `startsAt`) |
+| `POST /api/v1/events/{id}/registrations` | `EVENT_PARTICIPATE` (Житель) | Предварительная запись на `QR`/`SECRET_WORD`-мероприятие (до начала и первый час) |
+| `DELETE /api/v1/events/{id}/registrations/me` | `EVENT_PARTICIPATE` (Житель) | Отмена своей записи на `QR`/`SECRET_WORD`-мероприятие (в том же окне) |
 | `POST /api/v1/qr/check-in` | `EVENT_PARTICIPATE` (Житель) | Подтверждение участия по QR-токену (по записи или walk-in) |
 | `GET /api/v1/me/participations` | `EVENT_PARTICIPATE` (Житель) | «Мои участия» и «Мои записи» (`Registration` + `Participation`) |
 | `GET /api/v1/me/ledger` | `EVENT_PARTICIPATE` (Житель) | Баланс и история операций с баллами (`LedgerEntry`) |
@@ -67,7 +67,7 @@
 | `GET /api/v1/organizer/events` | `EVENT_VIEW_OWN` (Организатор) | «Мои мероприятия» организатора (все статусы) |
 | `GET /api/v1/organizer/events/{id}` | `EVENT_VIEW_OWN` (Организатор) | Детали мероприятия организатора, история версий, участники (без `summary`/`riskFlags`!) |
 | `POST /api/v1/organizer/events/{id}/qr-token` | `QR_GENERATE_OWN` (Организатор) | Генерация / перегенерация QR-токена для `QR`-мероприятия |
-| `GET /api/v1/moderation/events` | `MODERATION_VIEW_ALL` (Модератор) | Очередь `REVIEW` + лента надзора (`ALLOW`/`DENY`, `summary` LLM), включая `ALLOW`, ожидающие публикации; фильтры |
+| `GET /api/v1/moderation/events` | `MODERATION_VIEW_ALL` (Модератор) | Новые, обработанные и завершённые заявки с `summary` LLM, включая ожидающие публикации; фильтры |
 | `GET /api/v1/moderation/events/{id}` | `MODERATION_VIEW_ALL` (Модератор) | Полная карточка для модератора (`summary`, `reasoning`, `riskFlags`, скрипты, истории) |
 | `GET /api/v1/moderation/events/{id}/diff` | `MODERATION_DIFF_VIEW` (Модератор) | Сравнение двух версий по полям (`fromVersion`, `toVersion`) |
 | `POST /api/v1/moderation/events/{id}/decisions` | `MODERATION_DECIDE` (Модератор) | Решение модератора: `ALLOW`, `DENY`, `REVIEW` (возврат) или отзыв с `pointsPolicy` |
@@ -104,7 +104,7 @@
   ]
 }
 ```
-Для `SECRET_WORD`: `verificationType = "SECRET_WORD"`, `secretWord` — непустая строка (до 100 символов), `slots = null`, `surveyQuestions = null`. `secretWord` не должен дублироваться в `title`/`description` — эти поля видны жителям.
+Для `SECRET_WORD`: `verificationType = "SECRET_WORD"`, `secretWord` — непустая строка (до 100 символов), `slots >= 1`, `surveyQuestions = null`. `secretWord` не должен дублироваться в `title`/`description` — эти поля видны жителям. `slots` обязателен для обоих очных типов: `QR` и `SECRET_WORD`.
 `imageUrl` — необязательный абсолютный `http(s)` URL до 2048 символов; загрузка файлов не поддерживается.
 Ответ организатору (`OrganizerEventResponse`, **без внутренних полей LLM**):
 ```json
@@ -143,11 +143,13 @@
 - Для `PENDING_MODERATION` `verdict = "ALLOW"`, `decisionSource = "AGENT"`; для `PUBLISHED` — `decisionSource = "MODERATOR"`.
 - Поле `secretWord` возвращается только организатору (в `versionData`) и модератору; жителю — никогда.
 - `imageUrl` — публичное поле, возвращается организатору, модератору и жителю (после публикации).
+- Редактирование (`PUT`) доступно только для статусов `PENDING_MODERATION`, `PUBLISHED` и `NEEDS_REVISION`. Для `DENIED`, `CHECKING` и завершённых мероприятий возвращается `409 Conflict`.
 - В ответах организатору и жителю **никогда не возвращаются** `summary`, `reasoning`, `riskFlags`, `llmMeta`.
 
 ### 3.2. Каталог жителя (`GET /api/v1/catalog/events`, `GET /api/v1/catalog/events/{id}`)
-Возвращаются только мероприятия с `publishes = true` (публикация после `ALLOW` модератора) и `endsAt >= now`.
-Для `SECRET_WORD`: `slots = null`, `surveyQuestions = null`, `secretWord` в ответе отсутствует — жителю это поле не возвращается.
+Список возвращает только мероприятия с `publishes = true` (публикация после `ALLOW` модератора) и `endsAt >= now`, дополнительно исключая мероприятия с подтверждённым участием текущего жителя. Прямая карточка `GET /api/v1/catalog/events/{id}` остаётся доступной после участия, чтобы показать результат; история сохраняется в `GET /api/v1/me/participations`.
+Для `QR` и `SECRET_WORD` возвращаются `slotsTotal`, `slotsAvailable`, `registrationWindowOpen`, `registrationOpen` и `myRegistrationStatus`. Окно записи открыто до начала и в первый час после начала, но не позже `endsAt`; `registrationWindowOpen` показывает состояние окна, а `registrationOpen` — можно ли записаться текущему жителю (окно открыто, есть места, нет активной записи и участия). При заполненных местах `slotsAvailable = 0`, а `registrationOpen = false`.
+Для `SECRET_WORD`: `surveyQuestions = null`, `secretWord` в ответе отсутствует — жителю это поле не возвращается.
 `imageUrl` возвращается жителю (если задан) и не является секретным.
 ```json
 {
@@ -161,6 +163,7 @@
   "endsAt": "2026-05-15T11:00:00Z",
   "verificationType": "QR",
   "badge": "UPCOMING",
+  "registrationWindowOpen": true,
   "slotsTotal": 10,
   "slotsAvailable": 7,
   "registrationOpen": true,
@@ -194,8 +197,9 @@
 Ответ `200 OK`: `{ "participationId": "part-3", "status": "AUTO_ACCEPTED", "pointsAccrued": 5, "newBalance": 35 }`.
 Неверное слово → `422 Unprocessable Entity` (`code: "INVALID_SECRET_WORD"`); вне окна → `422 WINDOW_CLOSED`; повтор → `409 ALREADY_PARTICIPATED`.
 
-- **Запись на QR**: `POST /api/v1/events/{id}/registrations` → `200 OK`: `{ "registrationId": "reg-1", "status": "REGISTERED" }`.
-- **Отмена записи**: `DELETE /api/v1/events/{id}/registrations/me` → `200 OK`: `{ "registrationId": "reg-1", "status": "CANCELLED" }`. Если активной записи нет → `422 Unprocessable Entity` (`code: "NOT_REGISTERED"`).
+- **Запись на очное мероприятие (`QR`/`SECRET_WORD`)**: `POST /api/v1/events/{id}/registrations` → `200 OK`: `{ "registrationId": "reg-1", "status": "REGISTERED" }`. Доступна для опубликованного мероприятия, если `now <= min(startsAt + 1 час, endsAt)`. При заполненных местах → `409 NO_SLOTS`; если участие уже подтверждено → `409 ALREADY_PARTICIPATED`; для `SURVEY` → `409 CONFLICT`.
+- **Отмена записи**: `DELETE /api/v1/events/{id}/registrations/me` → `200 OK`: `{ "registrationId": "reg-1", "status": "CANCELLED" }`. Доступна в том же окне, что и запись. Если активной записи нет → `422 Unprocessable Entity` (`code: "NOT_REGISTERED"`).
+- Предрегистрация не создаёт `Participation` и не начисляет баллы; для `SECRET_WORD` после записи всё равно нужно отправить секретное слово в период проведения.
 - **Сканирование QR (включая walk-in)**: `POST /api/v1/qr/check-in`
 ```json
 {
@@ -207,9 +211,14 @@
 
 ### 3.4. Модерация (`GET /api/v1/moderation/events`, `GET /api/v1/moderation/events/{id}`)
 Параметры фильтрации `GET /api/v1/moderation/events`:
-`group` (`PRIORITY` | `SUPERVISION` | `ALL`), `verdict`, `source` (`SCRIPT` | `AGENT` | `MODERATOR`), `verificationType`, `organizerId`, `changedOnly` (`boolean`), `includeFinished` (`boolean`, по умолчанию `false` — скрывает завершённые из ленты надзора, но оставляет в `PRIORITY`).
+`group` (`PRIORITY` | `SUPERVISION` | `ALL` — служебная группировка, сохранённая для совместимости), `verdict`, `source` (`SCRIPT` | `AGENT` | `MODERATOR`), `verificationType`, `organizerId`, `changedOnly` (`boolean`), `includeFinished` (`boolean`, по умолчанию `false` — скрывает все завершённые мероприятия).
 
-Группа `PRIORITY` — `REVIEW` от агента (и `ALLOW` агента после `DENY` модератора по предыдущей версии); `SUPERVISION` — `ALLOW`/`DENY`, включая `ALLOW` агента, ожидающий публикации.
+Интерфейс модератора использует поле `bucket`:
+- `NEW` — `CHECKING`, `PENDING_MODERATION` и `REVIEW` от агента;
+- `PROCESSED` — остальные незавершённые мероприятия с финальным решением, включая решения модератора и автоматические `DENY`;
+- `FINISHED` — все мероприятия с `endsAt < now`, независимо от решения.
+
+Чтобы получить все три категории, интерфейс запрашивает `includeFinished=true` и фильтрует по `bucket`.
 
 Элемент очереди/карточки модератора (`ModerationEventDetailResponse`):
 ```json
@@ -221,6 +230,7 @@
   "isNew": false,
   "isChanged": true,
   "group": "PRIORITY",
+  "bucket": "NEW",
   "agentNoIssues": false,
   "currentVersionData": { "version": 2, "title": "Субботник в парке Горького", "imageUrl": "https://cdn.example.com/events/cleanup.jpg", "points": 25, "verificationType": "QR" },
   "activeDecision": {
@@ -250,14 +260,17 @@
   "participationsCount": 0
 }
 ```
-- `activeDecision` — последнее добавленное решение по `currentVersion`.
+- `activeDecision` — последнее добавленное решение по `currentVersion`; для `CHECKING` отсутствует.
+- `bucket` — пользовательская категория `NEW` | `PROCESSED` | `FINISHED`; завершённость (`endsAt < now`) имеет приоритет над решением.
+- `isNew` — `true`, если модератор ещё не открывал текущую версию; в интерфейсе отображается как «Не просмотрено» только в `NEW`.
 - `decisionHistory` — все решения мероприятия по всем версиям в порядке добавления (скрипты, агент, модератор); история не перезаписывается.
 - `agentNoIssues` — `true`, если последнее решение агента по текущей версии — `ALLOW` и `riskFlags` пуст («вопросов нет»); флаг не публикует мероприятие, решение о публикации принимает модератор.
 - `currentVersionData` содержит полные поля версии; для `SECRET_WORD` — `secretWord` (виден модератору и организатору, но не жителю).
+- Для `CHECKING` форма решения недоступна, пока автоматическая проверка не завершена.
+- Для `ALLOW` агента: `agentNoIssues = true`, `activeDecision.verdict = "ALLOW"`, `activeDecision.source = "AGENT"`, `bucket = "NEW"`. Публикация — только после `ALLOW` модератора.
+- Одобренное модератором мероприятие остаётся доступным в `PROCESSED` и может быть отозвано через `DENY`.
 
-Для `ALLOW` агента: `agentNoIssues = true`, `activeDecision.verdict = "ALLOW"`, `activeDecision.source = "AGENT"`; обычно `group = "SUPERVISION"`, а после `DENY` модератора по предыдущей версии — `PRIORITY`. Публикация — только после `ALLOW` модератора.
-
-При вызове `GET /api/v1/moderation/events/{id}` сервер обновляет `moderatorSeenVersion = currentVersion` (снимает пометки `isNew` и `isChanged`).
+При вызове `GET /api/v1/moderation/events/{id}` и при успешном решении модератора сервер обновляет `moderatorSeenVersion = currentVersion` (снимает пометки `isNew` и `isChanged`).
 
 ### 3.5. Сравнение версий (`GET /api/v1/moderation/events/{id}/diff?fromVersion=1&toVersion=2`)
 Если параметры не переданы, сравниваются `currentVersion - 1` и `currentVersion`:
@@ -344,8 +357,8 @@
 ```
 - `versionData` содержит полный набор полей версии (как в `OrganizerEventResponse`).
 - `versionHistory` — все версии мероприятия по возрастанию номера.
-- `participants` — созданные `Participation` (для `SURVEY` — сдавшие опрос, для `QR` — подтвердившие участие).
-- `registrations` — записи на `QR`-мероприятие; для `SURVEY` — пустой массив.
+- `participants` — созданные `Participation` (для `SURVEY` — сдавшие опрос, для `QR` — подтвердившие участие, для `SECRET_WORD` — верно назвавшие слово).
+- `registrations` — записи на `QR`/`SECRET_WORD`-мероприятие; для `SURVEY` — пустой массив.
 
 ### 3.9. Остальные DTO
 

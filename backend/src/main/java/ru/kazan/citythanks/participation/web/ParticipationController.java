@@ -10,9 +10,9 @@ import ru.kazan.citythanks.identity.api.CurrentUser;
 import ru.kazan.citythanks.identity.api.CurrentUserProvider;
 import ru.kazan.citythanks.identity.api.Permissions;
 import ru.kazan.citythanks.identity.api.RequirePermission;
+import ru.kazan.citythanks.participation.api.InPersonRegistrationService;
 import ru.kazan.citythanks.participation.api.ParticipationCommandService;
 import ru.kazan.citythanks.participation.api.ParticipationResult;
-import ru.kazan.citythanks.participation.api.QrRegistrationService;
 import ru.kazan.citythanks.participation.api.RegistrationResult;
 import ru.kazan.citythanks.participation.domain.SurveyAnswer;
 import ru.kazan.citythanks.shared.error.ApiException;
@@ -26,16 +26,16 @@ import java.util.List;
 public class ParticipationController {
 
     private final ParticipationCommandService participationCommandService;
-    private final QrRegistrationService qrRegistrationService;
+    private final InPersonRegistrationService inPersonRegistrationService;
     private final CurrentUserProvider currentUserProvider;
 
     public ParticipationController(
             ParticipationCommandService participationCommandService,
-            QrRegistrationService qrRegistrationService,
+            InPersonRegistrationService inPersonRegistrationService,
             CurrentUserProvider currentUserProvider
     ) {
         this.participationCommandService = participationCommandService;
-        this.qrRegistrationService = qrRegistrationService;
+        this.inPersonRegistrationService = inPersonRegistrationService;
         this.currentUserProvider = currentUserProvider;
     }
 
@@ -76,13 +76,13 @@ public class ParticipationController {
     @RequirePermission(Permissions.EVENT_PARTICIPATE)
     public RegistrationResult register(@PathVariable String id) {
         CurrentUser resident = currentUserProvider.currentUser();
-        return qrRegistrationService.register(id, resident.id());
+        return inPersonRegistrationService.register(id, resident.id());
     }
 
     @DeleteMapping("/{id}/registrations/me")
     @RequirePermission(Permissions.EVENT_PARTICIPATE)
     public RegistrationResult cancelRegistration(@PathVariable String id) {
         CurrentUser resident = currentUserProvider.currentUser();
-        return qrRegistrationService.cancel(id, resident.id());
+        return inPersonRegistrationService.cancel(id, resident.id());
     }
 }

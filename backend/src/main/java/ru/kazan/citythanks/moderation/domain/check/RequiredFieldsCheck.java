@@ -47,7 +47,7 @@ public final class RequiredFieldsCheck implements Check {
 
         return switch (version.verificationType()) {
             case SURVEY -> checkSurvey(version);
-            case QR -> checkQr(version);
+            case QR -> checkInPersonSlots(version, "QR");
             case SECRET_WORD -> checkSecretWord(version);
         };
     }
@@ -65,9 +65,10 @@ public final class RequiredFieldsCheck implements Check {
         return CheckResult.pass(CODE);
     }
 
-    private CheckResult checkQr(CheckVersion version) {
+    private CheckResult checkInPersonSlots(CheckVersion version, String verificationType) {
         if (version.slots() == null || version.slots() < 1) {
-            return CheckResult.fail(CODE, "Для QR поле slots должно быть не меньше 1");
+            return CheckResult.fail(CODE,
+                    "Для " + verificationType + " поле slots должно быть не меньше 1");
         }
         return CheckResult.pass(CODE);
     }
@@ -81,7 +82,7 @@ public final class RequiredFieldsCheck implements Check {
             return CheckResult.fail(CODE,
                     "secretWord не должен превышать " + MAX_SECRET_WORD_LENGTH + " символов");
         }
-        return CheckResult.pass(CODE);
+        return checkInPersonSlots(version, "SECRET_WORD");
     }
 
     private static boolean isBlank(String value) {

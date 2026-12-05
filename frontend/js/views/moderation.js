@@ -16,98 +16,54 @@ import {
   emptyState,
   icon,
   loadingBlock,
-  statCard,
   toast,
 } from '../ui.js';
 
-let moderationIncludeFinished = false;
-let moderationGroup = 'ALL';
+let moderationBucket = 'NEW';
 let moderationType = 'ALL';
-let moderationRefreshTimer = null;
-let moderationRefreshGeneration = 0;
 
-const MODERATION_REFRESH_MS = 4000;
-
-function stopModerationAutoRefresh() {
-  if (moderationRefreshTimer !== null) {
-    window.clearTimeout(moderationRefreshTimer);
-    moderationRefreshTimer = null;
-  }
-}
-
-function queueSignature(events) {
-  return JSON.stringify(events.map((item) => ({
-    id: item.id,
-    version: item.currentVersion,
-    seenVersion: item.moderatorSeenVersion,
-    isNew: item.isNew,
-    isChanged: item.isChanged,
-    group: item.group,
-    agentNoIssues: item.agentNoIssues,
-    decisionId: item.activeDecision?.id ?? null,
-    verdict: item.activeDecision?.verdict ?? null,
-    source: item.activeDecision?.source ?? null,
-    participations: item.participationsCount,
-    registrations: item.registrationsCount,
-  })));
-}
-
-// Новое мероприятие появляется в очереди после ответа агента, поэтому обновляем список сами.
-function scheduleModerationAutoRefresh(ctx, events, generation) {
-  stopModerationAutoRefresh();
-  const signature = queueSignature(events);
-
-  const poll = async () => {
-    moderationRefreshTimer = null;
-    if (generation !== moderationRefreshGeneration || window.location.hash !== '#/moderation') {
-      return;
-    }
-    if (document.visibilityState === 'hidden') {
-      moderationRefreshTimer = window.setTimeout(poll, MODERATION_REFRESH_MS);
-      return;
-    }
-
-    let fresh;
-    try {
-      fresh = await api(`/moderation/events?group=ALL&includeFinished=${moderationIncludeFinished}`);
-    } catch {
-      if (generation === moderationRefreshGeneration) {
-        moderationRefreshTimer = window.setTimeout(poll, MODERATION_REFRESH_MS);
-      }
-      return;
-    }
-
-    if (generation !== moderationRefreshGeneration || window.location.hash !== '#/moderation') {
-      return;
-    }
-    const freshEvents = Array.isArray(fresh) ? fresh : [];
-    if (queueSignature(freshEvents) !== signature) {
-      renderModerationList(ctx);
-      return;
-    }
-    moderationRefreshTimer = window.setTimeout(poll, MODERATION_REFRESH_MS);
-  };
-
-  moderationRefreshTimer = window.setTimeout(poll, MODERATION_REFRESH_MS);
-}
+const BUCKET_LABELS = {
+  NEW: 'Новые заявки',
+  PROCESSED: 'Обработанные заявки',
+  FINISHED: 'Завершённые',
+};
 
 function accessDenied() {
   return `
     <div class="access-note">
       <h2>Раздел доступен модераторам</h2>
-      <p>Переключите демо-пользователя на аккаунт модератора, чтобы увидеть приоритетную очередь, ленту надзора и историю решений.</p>
+      <p>Переключите демо-пользователя на аккаунт модератора, чтобы увидеть новые, обработанные и завершённые заявки.</p>
     </div>
   `;
 }
 
-function groupLabel(group) {
-  return group === 'PRIORITY' ? 'Приоритетная очередь' : 'Лента надзора';
+function bucketLabel(bucket) {
+  return BUCKET_LABELS[bucket] ?? 'Заявки';
 }
 
-function groupPill(group) {
-  return group === 'PRIORITY'
-    ? '<span class="pill pill--warning">Приоритет</span>'
-    : '<span class="pill pill--accent">Надзор</span>';
+function decisionOutcome(decision) {
+  if (!decision) {
+    return { label: 'Проверяется', className: 'pill' };
+  }
+  if (decision.source === 'MODERATOR') {
+    if (decision.verdict === 'ALLOW') {
+      return { label: 'Опубликовано', className: 'pill pill--success' };
+    }
+    if (decision.verdict === 'REVIEW') {
+      return { label: 'Возвращено на доработку', className: 'pill pill--warning' };
+    }
+    return { label: 'Отклонено модератором', className: 'pill pill--danger' };
+  }
+  if (decision.source === 'AGENT') {
+    if (decision.verdict === 'ALLOW') {
+      return { label: 'Ждёт публикации', className: 'pill pill--accent' };
+    }
+    if (decision.verdict === 'REVIEW') {
+      return { label: 'Требует проверки', className: 'pill pill--warning' };
+    }
+    return { label: 'Отклонено ИИ-агентом', className: 'pill pill--danger' };
+  }
+  return { label: 'Заблокировано проверками', className: 'pill pill--danger' };
 }
 
 function queueCard(item) {
@@ -119,13 +75,13 @@ function queueCard(item) {
   const version = item.currentVersionData ?? {};
   const riskCount = agentDecision?.riskFlags?.length ?? 0;
   const summary = agentDecision?.summary || decision?.summary;
+  const outcome = decisionOutcome(decision);
   return `
     <a class="queue-card" href="#/moderation/${encodeURIComponent(item.id)}">
       <div class="queue-card__top">
         <div class="row" style="gap:6px">
-          ${groupPill(item.group)}
-          ${item.isNew ? '<span class="pill pill--danger">Новая заявка</span>' : ''}
-          ${item.isChanged ? '<span class="pill pill--warning">Изменено</span>' : ''}
+          ${item.bucket === 'NEW' && item.isNew ? '<span class="pill pill--danger">Не просмотрено</span>' : ''}
+          ${item.bucket === 'NEW' && item.isChanged ? '<span class="pill pill--warning">Изменено</span>' : ''}
           ${item.agentNoIssues ? '<span class="pill pill--success">Нет вопросов</span>' : ''}
         </div>
         <span class="muted tiny">v${item.currentVersion}</span>
@@ -139,13 +95,18 @@ function queueCard(item) {
       ${decision ? `
         <div class="queue-card__summary">
           <div class="row" style="gap:6px;margin-bottom:6px">
-            <span class="${verdictClass(decision.verdict)}">${escapeHtml(verdictLabel(decision.verdict))}</span>
+            <span class="${outcome.className}">${escapeHtml(outcome.label)}</span>
             <span class="pill">${escapeHtml(sourceLabel(decision.source))}</span>
+            <span class="muted tiny">${escapeHtml(formatDateTime(decision.createdAt))}</span>
             ${riskCount > 0 ? `<span class="pill pill--warning">${riskCount} ${riskCount === 1 ? 'риск' : 'риска'}</span>` : ''}
           </div>
           ${escapeHtml(summary || 'Резюме пока нет')}
+          ${decision.reason ? `<div class="small" style="margin-top:6px"><strong>Причина:</strong> ${escapeHtml(decision.reason)}</div>` : ''}
+          ${decision.organizerComment ? `<div class="small" style="margin-top:6px"><strong>Комментарий организатору:</strong> ${escapeHtml(decision.organizerComment)}</div>` : ''}
         </div>
-      ` : '<div class="queue-card__summary">Решение по текущей версии ещё не вынесено.</div>'}
+      ` : `<div class="queue-card__summary">${item.bucket === 'FINISHED'
+        ? 'Решение по текущей версии отсутствует.'
+        : 'Автоматическая проверка ещё выполняется — решение пока недоступно.'}</div>`}
       <div class="queue-card__footer">
         <span class="muted tiny">${formatNumber(item.participationsCount)} участий · ${formatNumber(item.registrationsCount)} записей</span>
         <span class="text-link small">Открыть карточку →</span>
@@ -155,8 +116,6 @@ function queueCard(item) {
 }
 
 export async function renderModerationList(ctx) {
-  stopModerationAutoRefresh();
-  const generation = ++moderationRefreshGeneration;
   if (!ctx.me.permissions.includes('MODERATION_VIEW_ALL')) {
     document.querySelector('[data-view]').innerHTML = accessDenied();
     return;
@@ -167,77 +126,68 @@ export async function renderModerationList(ctx) {
 
   let events;
   try {
-    events = await api(`/moderation/events?group=ALL&includeFinished=${moderationIncludeFinished}`);
+    events = await api('/moderation/events?group=ALL&includeFinished=true');
   } catch (error) {
-    if (generation === moderationRefreshGeneration) {
-      view.innerHTML = emptyState('Не удалось загрузить очередь', error.message);
-    }
-    return;
-  }
-  if (generation !== moderationRefreshGeneration) {
+    view.innerHTML = emptyState('Не удалось загрузить очередь', error.message);
     return;
   }
   events = Array.isArray(events) ? events : [];
-  const priority = events.filter((item) => item.group === 'PRIORITY');
-  const supervision = events.filter((item) => item.group === 'SUPERVISION');
-  const changed = events.filter((item) => item.isChanged || item.isNew);
-  const noIssues = events.filter((item) => item.agentNoIssues);
 
   const visible = events.filter((item) => {
-    const matchesGroup = moderationGroup === 'ALL' || item.group === moderationGroup;
+    const matchesBucket = item.bucket === moderationBucket;
     const matchesType = moderationType === 'ALL' || item.currentVersionData?.verificationType === moderationType;
-    return matchesGroup && matchesType;
+    return matchesBucket && matchesType;
   });
+
+  const emptyTitles = {
+    NEW: 'Новых заявок нет',
+    PROCESSED: 'Обработанных заявок нет',
+    FINISHED: 'Завершённых мероприятий нет',
+  };
+  const emptyTexts = {
+    NEW: 'Новые заявки появятся здесь после создания или изменения мероприятия.',
+    PROCESSED: 'Обработанные заявки появятся после решения модератора или автоматической проверки.',
+    FINISHED: 'Завершённые мероприятия появятся здесь после окончания даты проведения.',
+  };
 
   view.innerHTML = `
     <div class="page-head">
       <div>
         <h1>Модерация мероприятий</h1>
-        <p>Приоритетная очередь — заявки, на которые указал ИИ-агент. Лента надзора — все остальные решения с резюме агента. Публикация возможна только после вашего «Разрешить».</p>
+        <p>Новые заявки ждут решения. В обработанных можно открыть решение и при необходимости отозвать публикацию. Завершённые доступны для разбора жалоб и истории.</p>
       </div>
       <button class="btn btn--secondary" type="button" data-refresh-queue>${icon('refresh', 18)} Обновить</button>
     </div>
 
-    <div class="row" style="margin-bottom:18px">
-      ${statCard('в приоритете', priority.length, 'alert')}
-      ${statCard('в надзоре', supervision.length, 'shield')}
-      ${statCard('без вопросов', noIssues.length, 'check')}
-      ${statCard('новых / изменённых', changed.length, 'spark')}
-    </div>
-
     <div class="toolbar">
-      <div class="segmented" data-group-tabs>
-        <button type="button" class="${moderationGroup === 'ALL' ? 'is-active' : ''}" data-group="ALL">Все</button>
-        <button type="button" class="${moderationGroup === 'PRIORITY' ? 'is-active' : ''}" data-group="PRIORITY">Приоритет <span class="muted tiny">${priority.length}</span></button>
-        <button type="button" class="${moderationGroup === 'SUPERVISION' ? 'is-active' : ''}" data-group="SUPERVISION">Надзор <span class="muted tiny">${supervision.length}</span></button>
+      <div class="segmented" data-bucket-tabs>
+        <button type="button" class="${moderationBucket === 'NEW' ? 'is-active' : ''}" data-bucket="NEW">Новые заявки</button>
+        <button type="button" class="${moderationBucket === 'PROCESSED' ? 'is-active' : ''}" data-bucket="PROCESSED">Обработанные заявки</button>
+        <button type="button" class="${moderationBucket === 'FINISHED' ? 'is-active' : ''}" data-bucket="FINISHED">Завершённые</button>
       </div>
-      <div class="row" style="gap:10px">
-        <div class="segmented" data-type-tabs>
-          <button type="button" class="${moderationType === 'ALL' ? 'is-active' : ''}" data-mod-type="ALL">Все типы</button>
-          <button type="button" class="${moderationType === 'SURVEY' ? 'is-active' : ''}" data-mod-type="SURVEY">Опрос</button>
-          <button type="button" class="${moderationType === 'QR' ? 'is-active' : ''}" data-mod-type="QR">Очное (QR-код)</button>
-          <button type="button" class="${moderationType === 'SECRET_WORD' ? 'is-active' : ''}" data-mod-type="SECRET_WORD">Очное (Кодом)</button>
-        </div>
-        <label class="checkbox small">
-          <input type="checkbox" data-include-finished ${moderationIncludeFinished ? 'checked' : ''}>
-          <span>Завершённые</span>
-        </label>
+      <div class="segmented" data-type-tabs>
+        <button type="button" class="${moderationType === 'ALL' ? 'is-active' : ''}" data-mod-type="ALL">Все типы</button>
+        <button type="button" class="${moderationType === 'SURVEY' ? 'is-active' : ''}" data-mod-type="SURVEY">Опрос</button>
+        <button type="button" class="${moderationType === 'QR' ? 'is-active' : ''}" data-mod-type="QR">${escapeHtml(typeLabel('QR'))}</button>
+        <button type="button" class="${moderationType === 'SECRET_WORD' ? 'is-active' : ''}" data-mod-type="SECRET_WORD">${escapeHtml(typeLabel('SECRET_WORD'))}</button>
       </div>
     </div>
 
     <div class="queue-list">
-      ${visible.length === 0 ? emptyState('В очереди пусто', 'Все заявки разобраны. Новые появятся здесь автоматически.') : visible.map(queueCard).join('')}
+      ${visible.length === 0
+        ? emptyState(emptyTitles[moderationBucket], emptyTexts[moderationBucket])
+        : visible.map(queueCard).join('')}
     </div>
   `;
 
-  const groupTabs = view.querySelector('[data-group-tabs]');
+  const bucketTabs = view.querySelector('[data-bucket-tabs]');
   const typeTabs = view.querySelector('[data-type-tabs]');
-  groupTabs?.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-group]');
+  bucketTabs?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-bucket]');
     if (!button) {
       return;
     }
-    moderationGroup = button.dataset.group;
+    moderationBucket = button.dataset.bucket;
     renderModerationList(ctx);
   });
   typeTabs?.addEventListener('click', (event) => {
@@ -248,13 +198,7 @@ export async function renderModerationList(ctx) {
     moderationType = button.dataset.modType;
     renderModerationList(ctx);
   });
-  view.querySelector('[data-include-finished]')?.addEventListener('change', (event) => {
-    moderationIncludeFinished = event.target.checked;
-    renderModerationList(ctx);
-  });
   view.querySelector('[data-refresh-queue]')?.addEventListener('click', () => renderModerationList(ctx));
-
-  scheduleModerationAutoRefresh(ctx, events, generation);
 }
 
 function riskFlagsBlock(decision) {
@@ -432,20 +376,23 @@ function historyBlock(item) {
       <h2>История решений</h2>
       ${decisions.length === 0 ? '<p class="muted small">Решений пока нет.</p>' : `
         <div class="history-list">
-          ${decisions.map((decision) => `
-            <div class="history-item ${decision.eventVersion === item.currentVersion ? 'is-current' : ''}">
-              <div class="history-item__head">
-                <span class="${verdictClass(decision.verdict)}">${escapeHtml(verdictLabel(decision.verdict))}</span>
-                <span class="pill">${escapeHtml(sourceLabel(decision.source))}</span>
-                <span class="muted tiny">v${decision.eventVersion}</span>
+          ${decisions.map((decision) => {
+            const outcome = decisionOutcome(decision);
+            return `
+              <div class="history-item ${decision.eventVersion === item.currentVersion ? 'is-current' : ''}">
+                <div class="history-item__head">
+                  <span class="${outcome.className}">${escapeHtml(outcome.label)}</span>
+                  <span class="pill">${escapeHtml(sourceLabel(decision.source))}</span>
+                  <span class="muted tiny">v${decision.eventVersion}</span>
+                </div>
+                <div class="history-item__meta">${escapeHtml(formatDateTime(decision.createdAt))}</div>
+                ${decision.summary ? `<div class="small" style="margin-top:6px">${escapeHtml(decision.summary)}</div>` : ''}
+                ${decision.reason ? `<div class="small" style="margin-top:4px"><strong>Причина:</strong> ${escapeHtml(decision.reason)}</div>` : ''}
+                ${decision.organizerComment ? `<div class="small" style="margin-top:4px"><strong>Комментарий:</strong> ${escapeHtml(decision.organizerComment)}</div>` : ''}
+                ${decision.pointsPolicy ? `<div class="small" style="margin-top:4px"><strong>Баллы:</strong> ${decision.pointsPolicy === 'REVOKE' ? 'изъяты' : 'оставлены'}</div>` : ''}
               </div>
-              <div class="history-item__meta">${escapeHtml(formatDateTime(decision.createdAt))}</div>
-              ${decision.summary ? `<div class="small" style="margin-top:6px">${escapeHtml(decision.summary)}</div>` : ''}
-              ${decision.reason ? `<div class="small" style="margin-top:4px"><strong>Причина:</strong> ${escapeHtml(decision.reason)}</div>` : ''}
-              ${decision.organizerComment ? `<div class="small" style="margin-top:4px"><strong>Комментарий:</strong> ${escapeHtml(decision.organizerComment)}</div>` : ''}
-              ${decision.pointsPolicy ? `<div class="small" style="margin-top:4px"><strong>Баллы:</strong> ${decision.pointsPolicy === 'REVOKE' ? 'изъяты' : 'оставлены'}</div>` : ''}
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       `}
       <div class="form-section">
@@ -490,6 +437,7 @@ export async function renderModerationDetail(ctx, eventId) {
     .reverse()
     .find((entry) => entry.source === 'AGENT' && entry.eventVersion === item.currentVersion) ?? null;
   const version = item.currentVersionData ?? {};
+  const outcome = decisionOutcome(decision);
 
   view.innerHTML = `
     <div class="breadcrumbs">
@@ -498,17 +446,20 @@ export async function renderModerationDetail(ctx, eventId) {
     <div class="page-head">
       <div>
         <h1>${escapeHtml(version.title || 'Мероприятие')}</h1>
-        <p>Версия ${item.currentVersion} · организатор ${escapeHtml(item.organizerId)} · ${escapeHtml(groupLabel(item.group))}</p>
+        <p>Версия ${item.currentVersion} · организатор ${escapeHtml(item.organizerId)} · ${escapeHtml(bucketLabel(item.bucket))}</p>
       </div>
       <div class="row">
-        ${groupPill(item.group)}
+        <span class="${outcome.className}">${escapeHtml(outcome.label)}</span>
+        ${decision ? `<span class="pill">${escapeHtml(sourceLabel(decision.source))}</span>` : ''}
         ${item.agentNoIssues ? '<span class="pill pill--success">Агент: вопросов нет</span>' : ''}
         <a class="btn btn--secondary btn--small" href="#/moderation">${icon('arrow', 16)} Назад</a>
       </div>
     </div>
 
+    ${!decision && item.bucket !== 'FINISHED' ? '<div class="alert" style="margin-bottom:16px"><strong>Проверка выполняется</strong>Решение станет доступно после завершения автоматической проверки.</div>' : ''}
     ${decision?.source === 'AGENT' && decision?.verdict === 'ALLOW' ? '<div class="alert alert--success" style="margin-bottom:16px"><strong>Мероприятие ждёт публикации</strong>ИИ-агент не нашёл вопросов, но публикация произойдёт только после вашего решения «Разрешить».</div>' : ''}
-    ${decision?.source === 'AGENT' && decision?.verdict === 'REVIEW' ? '<div class="alert alert--warning" style="margin-bottom:16px"><strong>Нужно ваше решение</strong>Агент отправил заявку в приоритетную очередь. Ознакомьтесь с рисками и примите решение.</div>' : ''}
+    ${decision?.source === 'AGENT' && decision?.verdict === 'REVIEW' ? '<div class="alert alert--warning" style="margin-bottom:16px"><strong>Нужно ваше решение</strong>Агент отправил заявку в новые. Ознакомьтесь с рисками и примите решение.</div>' : ''}
+    ${item.bucket === 'FINISHED' ? '<div class="alert" style="margin-bottom:16px"><strong>Мероприятие завершено</strong>Карточка доступна для разбора жалоб и просмотра истории решений.</div>' : ''}
 
     <div class="moderation-layout">
       <div class="event-main">
@@ -520,7 +471,7 @@ export async function renderModerationDetail(ctx, eventId) {
           </div>
           ${agentDecision ? `
             <div class="agent-insight__block">
-              <div class="agent-insight__label">Резюме для ленты надзора</div>
+              <div class="agent-insight__label">Резюме ИИ-агента</div>
               <div>${escapeHtml(agentDecision.summary || 'Резюме не заполнено.')}</div>
             </div>
             <div class="agent-insight__block">
@@ -537,7 +488,9 @@ export async function renderModerationDetail(ctx, eventId) {
             </div>
             ${agentDecision.organizerComment ? `<div class="agent-insight__block"><div class="agent-insight__label">Комментарий организатору</div><div class="alert alert--warning">${escapeHtml(agentDecision.organizerComment)}</div></div>` : ''}
             ${agentDecision.reason ? `<div class="agent-insight__block"><div class="agent-insight__label">Причина отказа</div><div class="alert alert--danger">${escapeHtml(agentDecision.reason)}</div></div>` : ''}
-          ` : '<p class="muted small" style="margin-top:12px">Решения по текущей версии пока нет.</p>'}
+          ` : `<p class="muted small" style="margin-top:12px">${item.bucket === 'FINISHED'
+            ? 'Заключение ИИ-агента отсутствует.'
+            : 'Автоматическая проверка ещё не завершена.'}</p>`}
         </section>
 
         <section class="event-card-panel">
@@ -559,10 +512,14 @@ export async function renderModerationDetail(ctx, eventId) {
             <div class="fact"><div class="fact__label">Записей</div><div class="fact__value">${formatNumber(item.registrationsCount)}</div></div>
             <div class="fact"><div class="fact__label">Просмотрено</div><div class="fact__value">${item.moderatorSeenVersion === 0 ? 'нет' : `до v${item.moderatorSeenVersion}`}</div></div>
           </div>
-          ${item.isNew ? '<div class="alert alert--danger" style="margin-top:12px">Новая заявка — вы первый модератор, который её открыл.</div>' : ''}
+          ${item.isNew ? '<div class="alert alert--danger" style="margin-top:12px">Карточка не просмотрена.</div>' : ''}
           ${item.isChanged ? '<div class="alert alert--warning" style="margin-top:12px">Заявка изменена после последнего просмотра.</div>' : ''}
         </section>
-        ${decisionForm(item)}
+        ${decision
+          ? decisionForm(item)
+          : `<section class="event-card-panel"><h2>Решение модератора</h2><div class="alert">${item.bucket === 'FINISHED'
+            ? 'Мероприятие завершено. Решение по текущей версии отсутствует.'
+            : 'Дождитесь завершения автоматической проверки — после неё появится решение по заявке.'}</div></section>`}
       </aside>
     </div>
   `;
@@ -575,6 +532,9 @@ export async function renderModerationDetail(ctx, eventId) {
     && item.activeDecision?.verdict === 'ALLOW'
     && Number(item.participationsCount) > 0;
   const syncFields = () => {
+    if (!form) {
+      return;
+    }
     const verdict = form.querySelector('input[name=verdict]:checked')?.value;
     if (reasonField) {
       reasonField.hidden = verdict !== 'DENY';

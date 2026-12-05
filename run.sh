@@ -3,7 +3,7 @@
 # Запуск сервиса одной командой:
 #   ./run.sh
 #   ./run.sh ollama
-#   ./run.sh <КЛЮЧ_GIGACHAT>
+#   OPENAI_API_KEY=... ./run.sh openai
 #   PORT=8090 ./run.sh
 #   PROFILE=demo PORT=8090 ./run.sh
 #
@@ -11,9 +11,10 @@
 # (по умолчанию qwen2.5:7b), адрес — OLLAMA_BASE_URL, таймаут проверки
 # демо-мероприятий — OLLAMA_SEED_TIMEOUT (по умолчанию 180s).
 #
-# <КЛЮЧ_GIGACHAT> — ключ авторизации из GigaChat Studio (Base64 от
-# client_id:client_secret). Включает LLM-агента GigaChat вместо mock.
-# Учтите: аргументы командной строки видны в истории shell и в ps.
+# openai — OpenAI-совместимый API. Ключ читается только из переменной
+# окружения OPENAI_API_KEY. Адрес и модель задаются OPENAI_BASE_URL
+# (по умолчанию https://api.openai.com/v1) и OPENAI_MODEL
+# (по умолчанию gpt-4.1-mini).
 #
 set -euo pipefail
 
@@ -21,63 +22,61 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE="${PROFILE:-demo}"
 START_PORT="${PORT:-8080}"
 PORT_WAS_SET="${PORT:-}"
-GIGACHAT_KEY="${1:-}"
-GIGACHAT_SCOPE="${GIGACHAT_SCOPE:-GIGACHAT_API_PERS}"
-GIGACHAT_MODEL="${GIGACHAT_MODEL:-GigaChat}"
+MODE="${1:-}"
+OPENAI_BASE_URL="${OPENAI_BASE_URL:-https://api.openai.com/v1}"
+OPENAI_MODEL="${OPENAI_MODEL:-gpt-4.1-mini}"
 OLLAMA_BASE_URL="${OLLAMA_BASE_URL:-http://localhost:11434}"
 OLLAMA_MODEL="${OLLAMA_MODEL:-qwen2.5:7b}"
 OLLAMA_SEED_TIMEOUT="${OLLAMA_SEED_TIMEOUT:-180s}"
 
 if [ "$#" -gt 1 ]; then
-    echo "Ожидается не больше одного аргумента: ollama или ключ GigaChat." >&2
-    echo "Использование: ./run.sh [ollama|КЛЮЧ_GIGACHAT]" >&2
+    echo "Ожидается не больше одного аргумента: ollama или openai." >&2
+    echo "Использование: ./run.sh [ollama|openai]" >&2
     exit 1
 fi
 
 AGENT_ARGS=""
-if [ "$GIGACHAT_KEY" = "ollama" ]; then
-    OLLAMA_BASE_URL="${OLLAMA_BASE_URL%/}"
-    OLLAMA_TAGS="$(curl -sf -m 3 "$OLLAMA_BASE_URL/api/tags" || true)"
-    if [ -z "$OLLAMA_TAGS" ]; then
-        echo "Ollama недоступен по адресу $OLLAMA_BASE_URL." >&2
-        echo "Запустите Ollama и повторите: ollama serve" >&2
-        exit 1
-    fi
-    if ! printf '%s' "$OLLAMA_TAGS" | tr -d ' ' | grep -Fq "\"name\":\"$OLLAMA_MODEL\""; then
-        echo "Модель $OLLAMA_MODEL не найдена в Ollama." >&2
-        echo "Установите её: ollama pull $OLLAMA_MODEL" >&2
-        exit 1
-    fi
+case "$MODE" in
+    ollama)
+        OLLAMA_BASE_URL="${OLLAMA_BASE_URL%/}"
+        OLLAMA_TAGS="$(curl -sf -m 3 "$OLLAMA_BASE_URL/api/tags" || true)"
+        if [ -z "$OLLAMA_TAGS" ]; then
+            echo "Ollama недоступен по адресу $OLLAMA_BASE_URL." >&2
+            echo "Запустите Ollama и повторите: ollama serve" >&2
+            exit 1
+        fi
+        if ! printf '%s' "$OLLAMA_TAGS" | tr -d ' ' | grep -Fq "\"name\":\"$OLLAMA_MODEL\""; then
+            echo "Модель $OLLAMA_MODEL не найдена в Ollama." >&2
+            echo "Установите её: ollama pull $OLLAMA_MODEL" >&2
+            exit 1
+        fi
 
-    AGENT_ARGS=" --moderation.agent.provider=ollama"
-    AGENT_ARGS+=" --moderation.agent.ollama.base-url=$OLLAMA_BASE_URL"
-    AGENT_ARGS+=" --moderation.agent.ollama.model=$OLLAMA_MODEL"
-    # Реальная модель проверяет демо-мероприятия дольше mock.
-    AGENT_ARGS+=" --moderation.demo.seed-timeout=$OLLAMA_SEED_TIMEOUT"
-    echo "LLM: Ollama ($OLLAMA_MODEL, $OLLAMA_BASE_URL)"
-elif [ -n "$GIGACHAT_KEY" ]; then
-    DECODED_KEY="$(printf '%s' "$GIGACHAT_KEY" | base64 --decode 2>/dev/null \
-        || printf '%s' "$GIGACHAT_KEY" | base64 -D 2>/dev/null \
-        || true)"
-    CLIENT_ID="${DECODED_KEY%%:*}"
-    CLIENT_SECRET="${DECODED_KEY#*:}"
-    if [ -z "$DECODED_KEY" ] || [ "$DECODED_KEY" = "$CLIENT_ID" ] \
-            || [ -z "$CLIENT_ID" ] || [ -z "$CLIENT_SECRET" ] \
-            || [[ "$CLIENT_ID$CLIENT_SECRET" =~ [[:space:]] ]]; then
-        echo "Не удалось разобрать ключ: ожидается Base64 от client_id:client_secret." >&2
-        echo "Ключ авторизации можно скопировать в GigaChat Studio." >&2
-        exit 1
-    fi
+        AGENT_ARGS=" --moderation.agent.provider=ollama"
+        AGENT_ARGS+=" --moderation.agent.ollama.base-url=$OLLAMA_BASE_URL"
+        AGENT_ARGS+=" --moderation.agent.ollama.model=$OLLAMA_MODEL"
+        # Реальная модель проверяет демо-мероприятия дольше mock.
+        AGENT_ARGS+=" --moderation.demo.seed-timeout=$OLLAMA_SEED_TIMEOUT"
+        echo "LLM: Ollama ($OLLAMA_MODEL, $OLLAMA_BASE_URL)"
+        ;;
+    openai)
+        if [ -z "${OPENAI_API_KEY:-}" ]; then
+            echo "Не задан OPENAI_API_KEY." >&2
+            echo "Запуск: OPENAI_API_KEY=... ./run.sh openai" >&2
+            exit 1
+        fi
 
-    AGENT_ARGS=" --moderation.agent.provider=gigachat"
-    AGENT_ARGS+=" --moderation.agent.gigachat.client-id=$CLIENT_ID"
-    AGENT_ARGS+=" --moderation.agent.gigachat.client-secret=$CLIENT_SECRET"
-    AGENT_ARGS+=" --moderation.agent.gigachat.scope=$GIGACHAT_SCOPE"
-    AGENT_ARGS+=" --moderation.agent.gigachat.model=$GIGACHAT_MODEL"
-    echo "LLM: GigaChat ($GIGACHAT_MODEL, $GIGACHAT_SCOPE)"
-else
-    echo "LLM: mock (ни ollama, ни ключ GigaChat не переданы)"
-fi
+        AGENT_ARGS=" --moderation.agent.provider=openai"
+        echo "LLM: OpenAI-совместимый API ($OPENAI_MODEL, $OPENAI_BASE_URL)"
+        ;;
+    "")
+        echo "LLM: mock (реальный LLM не выбран)"
+        ;;
+    *)
+        echo "Неизвестный режим: $MODE." >&2
+        echo "Использование: ./run.sh [ollama|openai]" >&2
+        exit 1
+        ;;
+esac
 
 port_is_free() {
     ! lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1

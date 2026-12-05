@@ -79,11 +79,11 @@ public record EventVersion(
                 if (secretWord == null) {
                     throw new IllegalArgumentException("Для SECRET_WORD secretWord обязателен");
                 }
+                if (slots == null || slots < 1) {
+                    throw new IllegalArgumentException("Для SECRET_WORD slots должен быть не меньше 1");
+                }
                 if (surveyQuestions != null) {
                     throw new IllegalArgumentException("Для SECRET_WORD surveyQuestions должен быть null");
-                }
-                if (slots != null) {
-                    throw new IllegalArgumentException("Для SECRET_WORD slots должен быть null");
                 }
                 if (duplicatesSecretWord(title, secretWord) || duplicatesSecretWord(description, secretWord)) {
                     throw new IllegalArgumentException(

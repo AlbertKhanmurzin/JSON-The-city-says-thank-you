@@ -180,6 +180,7 @@ class SecretWordParticipationApiTest {
                                   "startsAt": "%s",
                                   "endsAt": "%s",
                                   "verificationType": "SECRET_WORD",
+                                  "slots": 10,
                                   "secretWord": "КАЗАНЬ"
                                 }
                                 """.formatted(
@@ -307,6 +308,7 @@ class SecretWordParticipationApiTest {
                   "startsAt": "%s",
                   "endsAt": "%s",
                   "verificationType": "SECRET_WORD",
+                  "slots": 10,
                   "secretWord": "%s"
                 }
                 """.formatted(title, iso(startsAt), iso(endsAt), secretWord);

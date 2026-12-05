@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import ru.kazan.citythanks.event.api.EventApi;
 import ru.kazan.citythanks.event.api.EventVersionView;
 import ru.kazan.citythanks.event.api.EventView;
+import ru.kazan.citythanks.moderation.domain.DecisionSource;
 import ru.kazan.citythanks.moderation.domain.ModerationDecision;
 import ru.kazan.citythanks.participation.api.ParticipationApi;
 import ru.kazan.citythanks.shared.api.AuditService;
@@ -60,7 +61,6 @@ public class ModerationQueryService {
         return eventApi.findAll().stream()
                 .map(this::snapshot)
                 .flatMap(Optional::stream)
-                .filter(snapshot -> snapshot.activeDecision() != null)
                 .filter(snapshot -> matchesGroup(snapshot, groupFilter))
                 .filter(snapshot -> verdictFilter == null
                         || snapshot.activeDecision().verdict().equalsIgnoreCase(verdictFilter))
@@ -71,13 +71,11 @@ public class ModerationQueryService {
                 .filter(snapshot -> organizerFilter == null
                         || snapshot.event().organizerId().equals(organizerFilter))
                 .filter(snapshot -> !filter.changedOnly() || isChanged(snapshot.event()))
-                .filter(snapshot -> filter.includeFinished()
-                        || !isFinished(snapshot.version(), now)
-                        || snapshot.info().priority())
+                .filter(snapshot -> filter.includeFinished() || !isFinished(snapshot.version(), now))
                 .sorted(Comparator
                         .comparing((EventSnapshot snapshot) -> snapshot.version().startsAt())
                         .thenComparing(snapshot -> snapshot.event().id()))
-                .map(this::toDetailResponse)
+                .map(snapshot -> toDetailResponse(snapshot, now))
                 .toList();
     }
 
@@ -93,7 +91,10 @@ public class ModerationQueryService {
                 .activeDecision(eventId, event.currentVersion())
                 .orElse(null);
         ModerationInfo info = decisionService.info(eventId, event.currentVersion());
-        return toDetailResponse(new EventSnapshot(event, currentVersion, info, activeDecision));
+        return toDetailResponse(
+                new EventSnapshot(event, currentVersion, info, activeDecision),
+                clock.instant()
+        );
     }
 
     public EventDiffResponse diff(String eventId, Integer fromVersion, Integer toVersion) {
@@ -154,7 +155,7 @@ public class ModerationQueryService {
         return Optional.of(new EventSnapshot(event, currentVersion.get(), info, activeDecision));
     }
 
-    private ModerationEventDetailResponse toDetailResponse(EventSnapshot snapshot) {
+    private ModerationEventDetailResponse toDetailResponse(EventSnapshot snapshot, Instant now) {
         EventView event = snapshot.event();
         List<EventVersionView> versions = eventApi.findVersions(event.id());
         List<ModerationDecision> decisions = decisionService.history(event.id());
@@ -167,6 +168,7 @@ public class ModerationQueryService {
                 event.moderatorSeenVersion() == 0,
                 isChanged(event),
                 group(snapshot),
+                bucket(snapshot, now),
                 snapshot.info().agentNoIssues(),
                 toVersionData(snapshot.version()),
                 snapshot.activeDecision() == null ? null : toDecisionData(snapshot.activeDecision()),
@@ -257,6 +259,21 @@ public class ModerationQueryService {
 
     private static String group(EventSnapshot snapshot) {
         return snapshot.info().priority() ? GROUP_PRIORITY : GROUP_SUPERVISION;
+    }
+
+    private static ModerationBucket bucket(EventSnapshot snapshot, Instant now) {
+        if (isFinished(snapshot.version(), now)) {
+            return ModerationBucket.FINISHED;
+        }
+        if (snapshot.activeDecision() == null) {
+            return ModerationBucket.NEW;
+        }
+        if (snapshot.activeDecision().source() == DecisionSource.AGENT
+                && (snapshot.info().status() == ModerationStatus.PENDING_MODERATION
+                || snapshot.info().status() == ModerationStatus.NEEDS_REVISION)) {
+            return ModerationBucket.NEW;
+        }
+        return ModerationBucket.PROCESSED;
     }
 
     private static boolean isChanged(EventView event) {

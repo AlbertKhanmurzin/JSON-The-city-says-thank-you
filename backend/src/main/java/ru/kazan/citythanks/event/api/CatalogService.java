@@ -14,15 +14,18 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Каталог жителя: только опубликованные модератором и ещё не завершённые мероприятия.
+ * Каталог жителя: опубликованные, ещё не завершённые мероприятия без подтверждённого участия
+ * текущего жителя. Запись доступна для очных мероприятий до начала и в первый час после начала.
  */
 @Service
 public class CatalogService {
 
     private static final String QR = "QR";
+    private static final String SECRET_WORD = "SECRET_WORD";
     private static final String SURVEY = "SURVEY";
     private static final String REGISTERED = "REGISTERED";
     private static final String CHECKED_IN = "CHECKED_IN";
+    private static final Duration REGISTRATION_WINDOW_AFTER_START = Duration.ofHours(1);
     private static final Duration WALK_IN_MARGIN = Duration.ofMinutes(30);
 
     private final EventApi eventApi;
@@ -51,6 +54,7 @@ public class CatalogService {
                         .comparing((VisibleEvent visible) -> visible.version().startsAt())
                         .thenComparing(visible -> visible.event().id()))
                 .map(visible -> toView(visible, userId, now))
+                .filter(view -> view.myParticipationStatus() == null)
                 .toList();
     }
 
@@ -81,6 +85,7 @@ public class CatalogService {
     private CatalogEventView toView(VisibleEvent visible, String userId, Instant now) {
         EventVersionView version = visible.version();
         String verificationType = version.verificationType();
+        boolean inPerson = QR.equals(verificationType) || SECRET_WORD.equals(verificationType);
         boolean qr = QR.equals(verificationType);
         boolean survey = SURVEY.equals(verificationType);
 
@@ -92,16 +97,16 @@ public class CatalogService {
         boolean activeRegistration = REGISTERED.equals(registrationStatus)
                 || CHECKED_IN.equals(registrationStatus);
 
-        Integer slotsTotal = qr ? version.slots() : null;
-        Integer slotsAvailable = qr
+        Integer slotsTotal = inPerson ? version.slots() : null;
+        Integer slotsAvailable = inPerson
                 ? Math.max(0, version.slots() - participationApi.countRegistrations(version.eventId()))
                 : null;
-        boolean hasFreeSlots = qr && slotsAvailable != null && slotsAvailable > 0;
+        boolean hasFreeSlots = inPerson && slotsAvailable != null && slotsAvailable > 0;
 
         boolean upcoming = now.isBefore(version.startsAt());
         boolean withinWindow = !upcoming && !now.isAfter(version.endsAt());
-        boolean registrationOpen = qr
-                && upcoming
+        boolean registrationWindowOpen = inPerson && isRegistrationOpen(version, now);
+        boolean registrationOpen = registrationWindowOpen
                 && !participated
                 && !activeRegistration
                 && hasFreeSlots;
@@ -124,6 +129,7 @@ public class CatalogService {
                 version.endsAt(),
                 verificationType,
                 upcoming ? "UPCOMING" : "ACTIVE",
+                registrationWindowOpen,
                 slotsTotal,
                 slotsAvailable,
                 registrationOpen,
@@ -133,6 +139,14 @@ public class CatalogService {
                 participationStatus,
                 survey ? toQuestions(version) : null
         );
+    }
+
+    private static boolean isRegistrationOpen(EventVersionView version, Instant now) {
+        Instant deadline = version.startsAt().plus(REGISTRATION_WINDOW_AFTER_START);
+        if (deadline.isAfter(version.endsAt())) {
+            deadline = version.endsAt();
+        }
+        return !now.isAfter(deadline);
     }
 
     private static List<CatalogEventView.SurveyQuestionData> toQuestions(EventVersionView version) {

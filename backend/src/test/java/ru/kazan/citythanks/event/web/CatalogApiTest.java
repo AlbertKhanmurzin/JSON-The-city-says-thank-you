@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.fail;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -36,6 +37,7 @@ class CatalogApiTest {
     private static final String ORGANIZER = "organizer";
     private static final String MODERATOR = "moderator";
     private static final String RESIDENT = "resident";
+    private static final String RESIDENT2 = "resident2";
 
     @Autowired
     private MockMvc mockMvc;
@@ -90,6 +92,47 @@ class CatalogApiTest {
     }
 
     @Test
+    void hidesParticipatedEventFromResidentListButKeepsDetailAndOtherResidents() throws Exception {
+        String eventId = createPublishedEvent(surveyPayload(
+                "Опрос после участия",
+                Instant.now().minusSeconds(120),
+                Instant.now().plusSeconds(3600),
+                "https://cdn.example.com/events/participated.jpg"
+        ));
+
+        mockMvc.perform(get("/api/v1/catalog/events").header("X-Demo-User", RESIDENT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(eventId));
+
+        mockMvc.perform(post("/api/v1/events/{id}/survey-submissions", eventId)
+                        .header("X-Demo-User", RESIDENT)
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {"answers":[{"questionId":"q1","selectedOptionIds":["opt1"]}]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("AUTO_ACCEPTED"));
+
+        mockMvc.perform(get("/api/v1/catalog/events").header("X-Demo-User", RESIDENT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        mockMvc.perform(get("/api/v1/catalog/events").header("X-Demo-User", RESIDENT2))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(eventId));
+
+        mockMvc.perform(get("/api/v1/catalog/events/{id}", eventId).header("X-Demo-User", RESIDENT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myParticipationStatus").value("AUTO_ACCEPTED"));
+
+        mockMvc.perform(get("/api/v1/me/participations").header("X-Demo-User", RESIDENT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participations[*].eventId", hasItem(eventId)));
+    }
+
+    @Test
     void catalogSupportsQrAndSecretWordWithoutLeakingSecret() throws Exception {
         String secretWordId = createPublishedEvent(secretWordPayload(
                 "Встреча со словом",
@@ -108,13 +151,17 @@ class CatalogApiTest {
                 .andExpect(jsonPath("$.verificationType").value("SECRET_WORD"))
                 .andExpect(jsonPath("$.secretWord").doesNotExist())
                 .andExpect(jsonPath("$.surveyQuestions").doesNotExist())
-                .andExpect(jsonPath("$.slotsTotal").doesNotExist())
+                .andExpect(jsonPath("$.slotsTotal").value(10))
+                .andExpect(jsonPath("$.slotsAvailable").value(10))
+                .andExpect(jsonPath("$.registrationWindowOpen").value(true))
+                .andExpect(jsonPath("$.registrationOpen").value(true))
                 .andExpect(jsonPath("$.badge").value("ACTIVE"));
 
         mockMvc.perform(get("/api/v1/catalog/events/{id}", qrId).header("X-Demo-User", RESIDENT))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verificationType").value("QR"))
                 .andExpect(jsonPath("$.badge").value("UPCOMING"))
+                .andExpect(jsonPath("$.registrationWindowOpen").value(true))
                 .andExpect(jsonPath("$.slotsTotal").value(10))
                 .andExpect(jsonPath("$.slotsAvailable").value(10))
                 .andExpect(jsonPath("$.registrationOpen").value(true))
@@ -123,7 +170,8 @@ class CatalogApiTest {
         mockMvc.perform(get("/api/v1/catalog/events").header("X-Demo-User", RESIDENT))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
-                .andExpect(jsonPath("$[?(@.id == '%s')].registrationOpen".formatted(qrId)).value(true));
+                .andExpect(jsonPath("$[?(@.id == '%s')].registrationOpen".formatted(qrId)).value(true))
+                .andExpect(jsonPath("$[?(@.id == '%s')].registrationOpen".formatted(secretWordId)).value(true));
     }
 
     private String createPendingEvent(String payload) throws Exception {
@@ -223,6 +271,7 @@ class CatalogApiTest {
                   "startsAt": "%s",
                   "endsAt": "%s",
                   "verificationType": "SECRET_WORD",
+                  "slots": 10,
                   "secretWord": "КАЗАНЬ"
                 }
                 """.formatted(title, iso(startsAt), iso(endsAt));

@@ -26,7 +26,19 @@ class ModerationPromptBuilderTest {
 
         assertThat(prompt.systemPrompt())
                 .contains("ALLOW", "DENY", "REVIEW")
-                .contains("Доступные вердикты");
+                .contains("Доступные вердикты")
+                .contains("Правила выбора вердикта")
+                .contains("при неуверенности выбирай REVIEW")
+                .contains("заполненные поля не означают")
+                .contains("попыткой манипуляции")
+                .contains("нечитаемые, бессмысленные")
+                .contains("Примеры:")
+                .contains("Описание появится позже")
+                .contains("фывапролдж")
+                .contains("UNCLEAR_DESCRIPTION")
+                .contains("не используй null")
+                .contains("riskFlags = []")
+                .contains("ровно одно поле");
         assertThat(prompt.userPrompt())
                 .contains(ModerationPromptBuilder.ORGANIZER_TEXT_START)
                 .contains(ModerationPromptBuilder.ORGANIZER_TEXT_END)

@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Service
@@ -30,6 +31,11 @@ public class EventService {
             "surveyQuestions",
             "slots",
             "secretWord"
+    );
+    private static final Set<ModerationStatus> EDITABLE_STATUSES = Set.of(
+            ModerationStatus.PENDING_MODERATION,
+            ModerationStatus.PUBLISHED,
+            ModerationStatus.NEEDS_REVISION
     );
 
     private final EventRepository eventRepository;
@@ -81,6 +87,12 @@ public class EventService {
         if (moderation.status() == ModerationStatus.CHECKING) {
             throw new ApiException(ErrorCode.EVENT_CHECKING, "Мероприятие проверяется, редактирование недоступно");
         }
+        if (!EDITABLE_STATUSES.contains(moderation.status())) {
+            throw new ApiException(
+                    ErrorCode.CONFLICT,
+                    "Отклонённое мероприятие нельзя редактировать"
+            );
+        }
 
         boolean hasParticipations = participationApi.hasParticipations(eventId);
         List<String> lockedFields = hasParticipations ? LOCKED_WHEN_PARTICIPATED : List.of();
@@ -104,7 +116,8 @@ public class EventService {
             );
         }
         List<String> warnings = new ArrayList<>();
-        if (currentVersion.verificationType() == VerificationType.QR
+        if ((currentVersion.verificationType() == VerificationType.QR
+                || currentVersion.verificationType() == VerificationType.SECRET_WORD)
                 && participationApi.hasRegistrations(eventId)
                 && (startsAtChanged || endsAtChanged)) {
             warnings.add("Даты мероприятия изменены: существующие записи сохранены");

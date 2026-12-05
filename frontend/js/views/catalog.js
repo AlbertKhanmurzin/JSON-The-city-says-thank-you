@@ -202,63 +202,64 @@ function participationPanel(event) {
     `;
   }
 
-  if (event.verificationType === 'QR') {
+  if (isInPersonType(event.verificationType)) {
+    const isQr = event.verificationType === 'QR';
     const registered = event.myRegistrationStatus === 'REGISTERED';
-    const canRegister = event.badge === 'UPCOMING' && event.registrationOpen;
     const slotsText = event.slotsTotal != null
       ? `${event.slotsAvailable} из ${event.slotsTotal} мест свободно`
       : '';
+    const noSlots = event.slotsAvailable === 0;
+    const registrationBlock = registered
+      ? `<div class="alert alert--success"><strong>${icon('check', 16)} Вы записаны</strong>${isQr
+          ? 'Покажите QR-код организатору на мероприятии.'
+          : 'Запись подтверждает место. Секретное слово нужно будет ввести отдельно.'}</div>
+         ${event.registrationWindowOpen
+            ? `<button class="btn btn--secondary btn--wide" type="button" data-cancel-registration>${icon('alert', 18)} Отменить запись</button>`
+            : ''}`
+      : event.registrationOpen
+        ? `<button class="btn btn--accent btn--wide" type="button" data-register>${icon('calendar', 18)} Записаться</button>`
+        : !event.registrationWindowOpen
+          ? `<div class="alert alert--warning">Запись закрыта: она доступна до начала и в первый час после начала мероприятия.</div>`
+          : noSlots
+            ? `<button class="btn btn--accent btn--wide" type="button" disabled>${icon('users', 18)} Мест нет</button>
+               <p class="muted tiny" style="margin-top:8px">Все места заняты. Следите за отменёнными записями.</p>`
+            : '';
+    const actionBlock = isQr
+      ? event.participationOpen
+        ? `<form class="stack" data-checkin-form style="margin-top:16px">
+            <label class="field">
+              <span>QR-код с площадки</span>
+              <input class="input" name="token" placeholder="qr_evt-…" autocomplete="off" required>
+            </label>
+            <button class="btn btn--secondary btn--wide" type="submit">${icon('qr', 18)} Подтвердить участие</button>
+          </form>`
+        : `<div class="alert" style="margin-top:16px">${escapeHtml(event.badge === 'UPCOMING'
+            ? 'Подтверждение по QR-коду откроется в начале мероприятия.'
+            : 'Окно подтверждения закрыто.')}</div>`
+      : event.participationOpen
+        ? `<p class="muted small" style="margin-top:16px">Слово объявляют на самом мероприятии. Введите его, чтобы подтвердить участие и получить баллы.</p>
+           <form class="stack" data-secret-form>
+             <label class="field">
+               <span>Секретное слово</span>
+               <input class="input" name="secretWord" placeholder="Введите слово" autocomplete="off" required>
+             </label>
+             <button class="btn btn--accent btn--wide" type="submit">${icon('check', 18)} Подтвердить участие</button>
+           </form>`
+        : `<div class="alert" style="margin-top:16px">${escapeHtml(event.badge === 'UPCOMING'
+            ? 'Подтверждение секретным словом откроется в начале мероприятия.'
+            : 'Окно подтверждения закрыто.')}</div>`;
+
     return `
       <div class="event-card-panel">
-        <h2>Очное (QR-код)</h2>
+        <h2>${escapeHtml(typeLabel(event.verificationType))}</h2>
         <div class="alert">
-          ${escapeHtml(event.badge === 'UPCOMING'
-            ? 'Запишитесь заранее — так мы поймём, сколько участников ждать.'
-            : 'Подтвердите участие на месте: введите QR-код, который покажет организатор.')}
+          ${escapeHtml(isQr
+            ? 'Запишитесь заранее или подтвердите участие по QR-коду на площадке.'
+            : 'Запишитесь заранее, а на мероприятии введите секретное слово, чтобы подтвердить участие.')}
         </div>
         ${slotsText ? `<div class="fact"><div class="fact__label">Свободные места</div><div class="fact__value">${escapeHtml(slotsText)}</div></div>` : ''}
-        ${registered
-          ? `<div class="alert alert--success"><strong>${icon('check', 16)} Вы записаны</strong>Покажите QR-код организатору на мероприятии.</div>
-             <button class="btn btn--secondary btn--wide" type="button" data-cancel-registration>${icon('alert', 18)} Отменить запись</button>`
-          : canRegister
-            ? `<button class="btn btn--accent btn--wide" type="button" data-register>${icon('calendar', 18)} Записаться</button>`
-            : ''}
-        ${event.participationOpen
-          ? `<form class="stack" data-checkin-form style="margin-top:16px">
-              <label class="field">
-                <span>QR-код с площадки</span>
-                <input class="input" name="token" placeholder="qr_evt-…" autocomplete="off" required>
-              </label>
-              <button class="btn btn--secondary btn--wide" type="submit">${icon('qr', 18)} Подтвердить участие</button>
-            </form>`
-          : ''}
-        ${event.badge === 'UPCOMING' && !canRegister && !registered
-          ? '<div class="alert alert--warning">Запись на это мероприятие закрыта.</div>'
-          : ''}
-      </div>
-    `;
-  }
-
-  if (event.verificationType === 'SECRET_WORD') {
-    if (!event.participationOpen) {
-      return `
-        <div class="event-card-panel">
-          <h2>Очное (Кодом)</h2>
-          <div class="alert alert--warning">Окно подтверждения закрыто. Мероприятие проходит ${escapeHtml(formatDateRange(event.startsAt, event.endsAt))}.</div>
-        </div>
-      `;
-    }
-    return `
-      <div class="event-card-panel">
-        <h2>Очное (Кодом)</h2>
-        <p class="muted small">Слово объявляют на самом мероприятии. Введите его, чтобы подтвердить участие и получить баллы.</p>
-        <form class="stack" data-secret-form>
-          <label class="field">
-            <span>Секретное слово</span>
-            <input class="input" name="secretWord" placeholder="Введите слово" autocomplete="off" required>
-          </label>
-          <button class="btn btn--accent btn--wide" type="submit">${icon('check', 18)} Подтвердить участие</button>
-        </form>
+        ${registrationBlock}
+        ${actionBlock}
       </div>
     `;
   }
@@ -278,7 +279,7 @@ async function detailMarkup(ctx, event) {
     ['Тип участия', typeLabel(event.verificationType)],
     ['Когда', formatDateRange(event.startsAt, event.endsAt)],
     ['Баллы', pointsLabel(event.points)],
-    event.verificationType === 'QR' && event.slotsTotal != null
+    isInPersonType(event.verificationType) && event.slotsTotal != null
       ? ['Мест', `${event.slotsAvailable} из ${event.slotsTotal}`]
       : ['Статус', event.badge === 'ACTIVE' ? 'Идёт сейчас' : 'Скоро'],
   ];

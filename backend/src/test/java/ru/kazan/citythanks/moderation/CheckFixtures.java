@@ -111,7 +111,7 @@ public final class CheckFixtures {
                 ENDS_AT,
                 VerificationKind.SECRET_WORD,
                 null,
-                null,
+                10,
                 "КАЗАНЬ"
         );
     }

@@ -13,3 +13,17 @@ moderation:
   checking-timeout: 60s
   agent:
     provider: mock
+    ollama:
+      temperature: 0
+      seed: 42
+      num-predict: 1024
+      structured-output: true
+      retries: 1
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-4.1-mini}
+      temperature: 0
+      structured-output: ${OPENAI_STRUCTURED_OUTPUT:true}
+      connect-timeout: ${OPENAI_CONNECT_TIMEOUT:5s}
+      read-timeout: ${OPENAI_READ_TIMEOUT:45s}

@@ -17,6 +17,7 @@ public record CatalogEventView(
         Instant endsAt,
         String verificationType,
         String badge,
+        boolean registrationWindowOpen,
         Integer slotsTotal,
         Integer slotsAvailable,
         boolean registrationOpen,

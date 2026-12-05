@@ -3,6 +3,7 @@ import {
   formatDateRange,
   formatShortDateTime,
   imageMarkup,
+  isInPersonType,
   pointsLabel,
   truncate,
   typeLabel,
@@ -78,7 +79,7 @@ export function typePill(type) {
 export function catalogCard(event) {
   const badgeText = event.badge === 'ACTIVE' ? 'Идёт сейчас' : 'Скоро';
   const badgeClass = event.badge === 'ACTIVE' ? 'pill pill--success' : 'pill';
-  const slots = event.verificationType === 'QR' && event.slotsTotal != null
+  const slots = isInPersonType(event.verificationType) && event.slotsTotal != null
     ? `<span class="muted tiny">${event.slotsAvailable} из ${event.slotsTotal} мест</span>`
     : '';
   const participated = event.myParticipationStatus

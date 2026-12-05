@@ -116,6 +116,7 @@ public class ModeratorDecisionService {
                 Map.of(),
                 moderatorId
         ));
+        eventApi.markModeratorSeen(eventId, event.currentVersion());
         if (pointsPolicy == PointsPolicy.REVOKE) {
             List<String> userIds = participationApi.participantsByEvent(eventId).stream()
                     .map(ParticipantInfo::userId)

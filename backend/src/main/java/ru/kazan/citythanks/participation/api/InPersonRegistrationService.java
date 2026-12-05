@@ -15,14 +15,17 @@ import ru.kazan.citythanks.shared.error.ApiException;
 import ru.kazan.citythanks.shared.error.ErrorCode;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
 /**
- * Предрегистрация на QR-мероприятие и отмена записи.
+ * Предрегистрация на очные мероприятия QR и SECRET_WORD и отмена записи.
  */
 @Service
-public class QrRegistrationService {
+public class InPersonRegistrationService {
+
+    private static final Duration REGISTRATION_WINDOW_AFTER_START = Duration.ofHours(1);
 
     private final EventApi eventApi;
     private final ModerationApi moderationApi;
@@ -31,7 +34,7 @@ public class QrRegistrationService {
     private final RegistrationIdSequence registrationIdSequence;
     private final Clock clock;
 
-    public QrRegistrationService(
+    public InPersonRegistrationService(
             EventApi eventApi,
             ModerationApi moderationApi,
             RegistrationRepository registrationRepository,
@@ -48,9 +51,9 @@ public class QrRegistrationService {
     }
 
     public synchronized RegistrationResult register(String eventId, String userId) {
-        EventVersionView version = requirePublishedQrVersion(eventId);
+        EventVersionView version = requirePublishedInPersonVersion(eventId);
         Instant now = clock.instant();
-        if (!now.isBefore(version.startsAt())) {
+        if (!isRegistrationOpen(version, now)) {
             throw new ApiException(ErrorCode.WINDOW_CLOSED, "Запись на мероприятие закрыта");
         }
         if (participationRepository.findByEventIdAndUserId(eventId, userId).isPresent()) {
@@ -77,9 +80,9 @@ public class QrRegistrationService {
     }
 
     public synchronized RegistrationResult cancel(String eventId, String userId) {
-        EventVersionView version = requireQrVersion(eventId);
+        EventVersionView version = requireInPersonVersion(eventId);
         Instant now = clock.instant();
-        if (!now.isBefore(version.startsAt())) {
+        if (!isRegistrationOpen(version, now)) {
             throw new ApiException(ErrorCode.WINDOW_CLOSED, "Запись на мероприятие закрыта");
         }
 
@@ -91,25 +94,36 @@ public class QrRegistrationService {
         return new RegistrationResult(cancelled.id(), cancelled.status().name());
     }
 
-    private EventVersionView requirePublishedQrVersion(String eventId) {
-        EventView event = eventApi.findEvent(eventId)
-                .orElseThrow(() -> ApiException.notFound("Мероприятие не найдено"));
-        EventVersionView version = requireQrVersion(eventId);
-        if (moderationApi.getInfo(eventId, event.currentVersion()).status() != ModerationStatus.PUBLISHED) {
+    private static boolean isRegistrationOpen(EventVersionView version, Instant now) {
+        Instant deadline = version.startsAt().plus(REGISTRATION_WINDOW_AFTER_START);
+        if (deadline.isAfter(version.endsAt())) {
+            deadline = version.endsAt();
+        }
+        return !now.isAfter(deadline);
+    }
+
+    private EventVersionView requirePublishedInPersonVersion(String eventId) {
+        EventVersionView version = requireInPersonVersion(eventId);
+        if (moderationApi.getInfo(eventId, version.version()).status() != ModerationStatus.PUBLISHED) {
             throw ApiException.notFound("Мероприятие не найдено");
         }
         return version;
     }
 
-    private EventVersionView requireQrVersion(String eventId) {
+    private EventVersionView requireInPersonVersion(String eventId) {
         EventView event = eventApi.findEvent(eventId)
                 .orElseThrow(() -> ApiException.notFound("Мероприятие не найдено"));
         EventVersionView version = eventApi.findVersion(eventId, event.currentVersion())
                 .orElseThrow(() -> ApiException.notFound("Версия мероприятия не найдена"));
-        if (!VerificationKind.QR.name().equals(version.verificationType())) {
-            throw new ApiException(ErrorCode.CONFLICT, "Мероприятие не является QR-мероприятием");
+        if (!isInPerson(version.verificationType())) {
+            throw new ApiException(ErrorCode.CONFLICT, "Мероприятие не поддерживает запись");
         }
         return version;
+    }
+
+    private static boolean isInPerson(String verificationType) {
+        return VerificationKind.QR.name().equals(verificationType)
+                || VerificationKind.SECRET_WORD.name().equals(verificationType);
     }
 
     private int activeRegistrations(String eventId) {

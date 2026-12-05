@@ -87,8 +87,29 @@ class OrganizerEventApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.versionData.verificationType").value("SECRET_WORD"))
                 .andExpect(jsonPath("$.versionData.secretWord").value("КАЗАНЬ"))
-                .andExpect(jsonPath("$.versionData.slots").value(nullValue()))
+                .andExpect(jsonPath("$.versionData.slots").value(10))
                 .andExpect(jsonPath("$.versionData.surveyQuestions").value(nullValue()));
+    }
+
+    @Test
+    void rejectsSecretWordEventWithoutSlots() throws Exception {
+        mockMvc.perform(post("/api/v1/organizer/events")
+                        .header("X-Demo-User", ORGANIZER)
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Викторина без мест",
+                                  "description": "Проверка обязательного количества мест",
+                                  "points": 10,
+                                  "startsAt": "2026-12-15T09:00:00Z",
+                                  "endsAt": "2026-12-15T18:00:00Z",
+                                  "verificationType": "SECRET_WORD",
+                                  "secretWord": "КАЗАНЬ"
+                                }
+                                """))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message", org.hamcrest.Matchers.containsString("slots")));
     }
 
     @Test
@@ -252,6 +273,7 @@ class OrganizerEventApiTest {
                   "startsAt": "2026-12-15T09:00:00Z",
                   "endsAt": "2026-12-15T18:00:00Z",
                   "verificationType": "SECRET_WORD",
+                  "slots": 10,
                   "secretWord": "КАЗАНЬ"
                 }
                 """;

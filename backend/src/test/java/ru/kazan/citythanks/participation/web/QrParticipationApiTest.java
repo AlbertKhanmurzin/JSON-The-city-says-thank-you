@@ -174,8 +174,8 @@ class QrParticipationApiTest {
         String token = generateToken(eventId);
 
         mockMvc.perform(register(eventId, RESIDENT3))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("WINDOW_CLOSED"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REGISTERED"));
 
         mockMvc.perform(checkIn(token, RESIDENT2))
                 .andExpect(status().isOk())

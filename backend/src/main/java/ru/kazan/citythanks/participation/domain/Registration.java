@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Предрегистрация жителя на QR-мероприятие. Уникальна по (eventId, userId).
+ * Предрегистрация жителя на очное мероприятие QR или SECRET_WORD. Уникальна по (eventId, userId).
  */
 public record Registration(
         String id,

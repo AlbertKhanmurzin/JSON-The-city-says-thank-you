@@ -6,6 +6,7 @@ import {
   formatDateTime,
   formatNumber,
   fromDateTimeLocal,
+  isInPersonType,
   pointsLabel,
   statusClass,
   statusLabel,
@@ -24,6 +25,8 @@ import {
   toast,
   typePill,
 } from '../ui.js';
+
+const EDITABLE_STATUSES = new Set(['PENDING_MODERATION', 'PUBLISHED', 'NEEDS_REVISION']);
 
 function accessDenied() {
   return `
@@ -154,13 +157,13 @@ function statusBanner(event) {
   if (event.status === 'CHECKING') {
     text = 'Заявка проверяется. Скрипты уже пройдены, ждём ответ ИИ-агента — обычно это занимает несколько секунд, максимум 60.';
   } else if (event.status === 'PENDING_MODERATION') {
-    text = 'Автоматическая проверка не нашла вопросов. Мероприятие ждёт решения модератора — только после его разрешения оно появится в каталоге.';
+    text = 'ИИ-проверка пройдена. Мероприятие ждёт решения модератора — только после его разрешения оно появится в каталоге.';
   } else if (event.status === 'PUBLISHED') {
     text = 'Мероприятие опубликовано и доступно жителям в каталоге.';
   } else if (event.status === 'NEEDS_REVISION') {
     text = 'Модератор вернул мероприятие на доработку. Исправьте замечания и сохраните новую версию.';
   } else if (event.status === 'DENIED') {
-    text = 'Мероприятие отклонено. Ознакомьтесь с причиной и при необходимости создайте исправленную версию.';
+    text = 'Мероприятие отклонено. Редактирование недоступно; причина отказа сохранена в карточке.';
   }
 
   return `
@@ -200,7 +203,7 @@ function detailFacts(event) {
     ['Даты', formatDateRange(version.startsAt, version.endsAt)],
     ['Версия', `v${event.currentVersion}`],
   ];
-  if (version.verificationType === 'QR') {
+  if (isInPersonType(version.verificationType)) {
     items.push(['Мест', String(version.slots ?? '—')]);
   }
   if (version.verificationType === 'SECRET_WORD') {
@@ -336,7 +339,7 @@ export async function renderOrganizerDetail(ctx, eventId) {
 
   const version = event.versionData ?? {};
   const ended = version.endsAt && new Date(version.endsAt) < new Date();
-  const canEdit = event.status !== 'CHECKING' && !ended;
+  const canEdit = EDITABLE_STATUSES.has(event.status) && !ended;
   const isQr = version.verificationType === 'QR';
   const locked = Array.isArray(event.lockedFields) ? event.lockedFields : [];
 
@@ -469,6 +472,19 @@ export async function renderOrganizerForm(ctx, eventId = null) {
       `;
       return;
     }
+    if (!EDITABLE_STATUSES.has(detail.status)) {
+      view.innerHTML = `
+        <div class="breadcrumbs"><a href="#/organizer">Мои мероприятия</a><span>/</span><span>Редактирование</span></div>
+        ${emptyState(
+          'Редактирование недоступно',
+          detail.status === 'DENIED'
+            ? 'Отклонённую заявку нельзя редактировать. Причина отказа доступна в карточке мероприятия.'
+            : 'Мероприятие в текущем статусе нельзя редактировать.',
+          `<a class="btn btn--secondary" href="#/organizer/${encodeURIComponent(eventId)}">Вернуться к мероприятию</a>`
+        )}
+      `;
+      return;
+    }
   }
 
   const version = detail?.versionData ?? {};
@@ -526,8 +542,8 @@ export async function renderOrganizerForm(ctx, eventId = null) {
             <span>Тип подтверждения</span>
             <select class="select" name="verificationType" ${locked.has('verificationType') ? 'disabled' : ''}>
               <option value="SURVEY" ${activeType === 'SURVEY' ? 'selected' : ''}>Опрос</option>
-              <option value="QR" ${activeType === 'QR' ? 'selected' : ''}>Очное (QR-код)</option>
-              <option value="SECRET_WORD" ${activeType === 'SECRET_WORD' ? 'selected' : ''}>Очное (Кодом)</option>
+              <option value="QR" ${activeType === 'QR' ? 'selected' : ''}>${escapeHtml(typeLabel('QR'))}</option>
+              <option value="SECRET_WORD" ${activeType === 'SECRET_WORD' ? 'selected' : ''}>${escapeHtml(typeLabel('SECRET_WORD'))}</option>
             </select>
             ${locked.has('verificationType') ? '<small>Поле заблокировано после первого участия.</small>' : ''}
           </label>
@@ -545,6 +561,13 @@ export async function renderOrganizerForm(ctx, eventId = null) {
 
       <div class="form-section">
         <div class="form-section__title">Подтверждение участия</div>
+        <div data-in-person-slots ${activeType === 'SURVEY' ? 'hidden' : ''}>
+          <label class="field" style="max-width:320px">
+            <span>Количество мест</span>
+            <input class="input" name="slots" type="number" min="1" value="${escapeHtml(version.slots ?? 10)}" ${locked.has('slots') ? 'disabled' : ''}>
+            <small>Жители смогут записаться заранее и в первый час после начала, пока есть свободные места. Для QR walk-in доступен за 30 минут до конца.</small>
+          </label>
+        </div>
         <div data-type-section="SURVEY" ${activeType === 'SURVEY' ? '' : 'hidden'}>
           <div class="alert small" style="margin-bottom:14px">Опрос состоит из закрытых вопросов. Сейчас поддерживаются один или несколько вариантов ответа.</div>
           <div class="questions-builder" data-questions-builder>
@@ -552,13 +575,6 @@ export async function renderOrganizerForm(ctx, eventId = null) {
           </div>
           ${locked.has('surveyQuestions') ? '<div class="alert alert--warning" style="margin-top:12px">Вопросы заблокированы после первого участия.</div>' : ''}
           <button class="btn btn--secondary btn--small" style="margin-top:12px" type="button" data-add-question ${locked.has('surveyQuestions') ? 'disabled' : ''}>${icon('plus', 16)} Добавить вопрос</button>
-        </div>
-        <div data-type-section="QR" ${activeType === 'QR' ? '' : 'hidden'}>
-          <label class="field" style="max-width:320px">
-            <span>Количество мест</span>
-            <input class="input" name="slots" type="number" min="1" value="${escapeHtml(version.slots ?? 10)}" ${locked.has('slots') ? 'disabled' : ''}>
-            <small>Жители смогут записаться заранее, пока есть свободные места. Walk-in доступен за 30 минут до конца.</small>
-          </label>
         </div>
         <div data-type-section="SECRET_WORD" ${activeType === 'SECRET_WORD' ? '' : 'hidden'}>
           <label class="field" style="max-width:420px">
@@ -579,9 +595,14 @@ export async function renderOrganizerForm(ctx, eventId = null) {
   const form = view.querySelector('[data-organizer-form]');
   const typeSelect = form.querySelector('[name=verificationType]');
   const syncSections = () => {
+    const survey = typeSelect.value === 'SURVEY';
     form.querySelectorAll('[data-type-section]').forEach((section) => {
       section.hidden = section.dataset.typeSection !== typeSelect.value;
     });
+    const slotsSection = form.querySelector('[data-in-person-slots]');
+    if (slotsSection) {
+      slotsSection.hidden = survey;
+    }
   };
   typeSelect?.addEventListener('change', syncSections);
   syncSections();
@@ -713,20 +734,21 @@ export async function renderOrganizerForm(ctx, eventId = null) {
         }
       }
       payload.surveyQuestions = questions;
-    } else if (type === 'QR') {
+    } else if (type === 'QR' || type === 'SECRET_WORD') {
       const slots = Number(form.querySelector('[name=slots]')?.value);
       if (!Number.isInteger(slots) || slots < 1) {
         fail('Количество мест должно быть целым числом больше нуля.');
         return;
       }
       payload.slots = slots;
-    } else if (type === 'SECRET_WORD') {
-      const secretWord = form.querySelector('[name=secretWord]')?.value.trim() ?? '';
-      if (!secretWord) {
-        fail('Введите секретное слово.');
-        return;
+      if (type === 'SECRET_WORD') {
+        const secretWord = form.querySelector('[name=secretWord]')?.value.trim() ?? '';
+        if (!secretWord) {
+          fail('Введите секретное слово.');
+          return;
+        }
+        payload.secretWord = secretWord;
       }
-      payload.secretWord = secretWord;
     }
 
     const submitButton = form.querySelector('button[type=submit]');

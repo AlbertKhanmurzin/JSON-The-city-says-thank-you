@@ -1,13 +1,13 @@
 export const TYPE_LABELS = {
   SURVEY: 'Опрос',
-  QR: 'Очное (QR-код)',
-  SECRET_WORD: 'Очное (Кодом)',
+  QR: 'Очное (подтверждение по QR-коду)',
+  SECRET_WORD: 'Очное (подтверждение по кодовому слову)',
 };
 
 export const TYPE_SHORT_LABELS = {
   SURVEY: 'Опрос',
-  QR: 'Очное (QR-код)',
-  SECRET_WORD: 'Очное (Кодом)',
+  QR: 'Очное (подтверждение по QR-коду)',
+  SECRET_WORD: 'Очное (подтверждение по кодовому слову)',
 };
 
 export const ROLE_LABELS = {

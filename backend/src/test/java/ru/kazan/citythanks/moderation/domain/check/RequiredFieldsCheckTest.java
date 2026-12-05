@@ -86,11 +86,23 @@ class RequiredFieldsCheckTest {
     }
 
     @Test
+    void failsWhenSecretWordHasNoSlots() {
+        CheckVersion version = new CheckVersion(
+                "evt-1", 1, "Викторина", "Описание", 10,
+                CheckFixtures.STARTS_AT, CheckFixtures.ENDS_AT,
+                VerificationKind.SECRET_WORD, null, null, "КАЗАНЬ");
+
+        CheckResult result = check.run(CheckFixtures.createContext(version));
+
+        assertFailed(result, "slots");
+    }
+
+    @Test
     void failsWhenSecretWordIsBlank() {
         CheckVersion version = new CheckVersion(
                 "evt-1", 1, "Викторина", "Описание", 10,
                 CheckFixtures.STARTS_AT, CheckFixtures.ENDS_AT,
-                VerificationKind.SECRET_WORD, null, null, "  ");
+                VerificationKind.SECRET_WORD, null, 10, "  ");
 
         CheckResult result = check.run(CheckFixtures.createContext(version));
 
@@ -102,7 +114,7 @@ class RequiredFieldsCheckTest {
         CheckVersion version = new CheckVersion(
                 "evt-1", 1, "Викторина", "Описание", 10,
                 CheckFixtures.STARTS_AT, CheckFixtures.ENDS_AT,
-                VerificationKind.SECRET_WORD, null, null, "С".repeat(101));
+                VerificationKind.SECRET_WORD, null, 10, "С".repeat(101));
 
         CheckResult result = check.run(CheckFixtures.createContext(version));
 

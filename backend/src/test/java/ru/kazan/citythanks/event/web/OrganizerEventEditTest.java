@@ -105,6 +105,59 @@ class OrganizerEventEditTest {
     }
 
     @Test
+    void allowsEditingPublishedAndReturnedForRevisionEvents() throws Exception {
+        String eventId = createEvent(qrPayload(uniqueTitle("Субботник editable"), "2026-12-20T07:00:00Z",
+                "2026-12-20T11:00:00Z"));
+        awaitStatus(eventId, "PENDING_MODERATION");
+        decide(eventId, """
+                {"expectedVersion":1,"verdict":"ALLOW"}
+                """);
+
+        mockMvc.perform(put("/api/v1/organizer/events/{id}", eventId)
+                        .header("X-Demo-User", ORGANIZER)
+                        .contentType(APPLICATION_JSON)
+                        .content(qrPayload(uniqueTitle("Субботник editable published"),
+                                "2026-12-20T07:00:00Z", "2026-12-20T11:00:00Z")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentVersion").value(2))
+                .andExpect(jsonPath("$.status").value("CHECKING"));
+
+        awaitStatus(eventId, "PENDING_MODERATION");
+        decide(eventId, """
+                {"expectedVersion":2,"verdict":"REVIEW","organizerComment":"Уточните описание"}
+                """);
+
+        mockMvc.perform(put("/api/v1/organizer/events/{id}", eventId)
+                        .header("X-Demo-User", ORGANIZER)
+                        .contentType(APPLICATION_JSON)
+                        .content(qrPayload(uniqueTitle("Субботник editable revision"),
+                                "2026-12-20T07:00:00Z", "2026-12-20T11:00:00Z")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentVersion").value(3))
+                .andExpect(jsonPath("$.status").value("CHECKING"));
+    }
+
+    @Test
+    void rejectsEditingDeniedEvent() throws Exception {
+        String eventId = createEvent(qrPayload(uniqueTitle("Отклонённое мероприятие"),
+                "2026-12-20T07:00:00Z", "2026-12-20T11:00:00Z"));
+        awaitStatus(eventId, "PENDING_MODERATION");
+        decide(eventId, """
+                {"expectedVersion":1,"verdict":"DENY","reason":"Нарушение правил"}
+                """);
+
+        mockMvc.perform(put("/api/v1/organizer/events/{id}", eventId)
+                        .header("X-Demo-User", ORGANIZER)
+                        .contentType(APPLICATION_JSON)
+                        .content(qrPayload(uniqueTitle("Отклонённое мероприятие"),
+                                "2026-12-20T07:00:00Z", "2026-12-20T11:00:00Z")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.message", containsString("Отклонённое")))
+                .andExpect(jsonPath("$.message", containsString("нельзя редактировать")));
+    }
+
+    @Test
     void rejectsLockedSecretWordWhenParticipationsExist() throws Exception {
         String eventId = createEvent(secretWordPayload(uniqueTitle("Викторина lock")));
         awaitStatus(eventId, "PENDING_MODERATION");
@@ -208,9 +261,19 @@ class OrganizerEventEditTest {
     }
 
     @Test
-    void agentAllowAfterModeratorDenyGetsPriorityButStaysPending() throws Exception {
+    void previousVersionDenyMarksAgentAllowAsPriority() throws Exception {
         String eventId = createEvent(qrPayload(uniqueTitle("Субботник priority"),
                 "2026-12-20T07:00:00Z", "2026-12-20T11:00:00Z"));
+        awaitStatus(eventId, "PENDING_MODERATION");
+
+        mockMvc.perform(put("/api/v1/organizer/events/{id}", eventId)
+                        .header("X-Demo-User", ORGANIZER)
+                        .contentType(APPLICATION_JSON)
+                        .content(qrPayload("Субботник priority новая версия",
+                                "2026-12-20T07:00:00Z", "2026-12-20T11:00:00Z")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentVersion").value(2))
+                .andExpect(jsonPath("$.status").value("CHECKING"));
         awaitStatus(eventId, "PENDING_MODERATION");
 
         decisionService.append(new ModerationDecisionDraft(
@@ -230,19 +293,17 @@ class OrganizerEventEditTest {
         ));
         assertThat(moderationApi.getInfo(eventId, 1).status()).isEqualTo(ModerationStatus.DENIED);
 
-        mockMvc.perform(put("/api/v1/organizer/events/{id}", eventId)
-                        .header("X-Demo-User", ORGANIZER)
-                        .contentType(APPLICATION_JSON)
-                        .content(qrPayload("Субботник priority исправлен",
-                                "2026-12-20T07:00:00Z", "2026-12-20T11:00:00Z")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.currentVersion").value(2))
-                .andExpect(jsonPath("$.status").value("CHECKING"));
-
-        awaitStatus(eventId, "PENDING_MODERATION");
         ModerationInfo info = moderationApi.getInfo(eventId, 2);
         assertThat(info.priority()).isTrue();
         assertThat(info.status()).isEqualTo(ModerationStatus.PENDING_MODERATION);
+    }
+
+    private void decide(String eventId, String body) throws Exception {
+        mockMvc.perform(post("/api/v1/moderation/events/{id}/decisions", eventId)
+                        .header("X-Demo-User", "moderator")
+                        .contentType(APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk());
     }
 
     private String createEvent(String payload) throws Exception {
@@ -316,6 +377,7 @@ class OrganizerEventEditTest {
                   "startsAt": "2026-12-22T09:00:00Z",
                   "endsAt": "2026-12-22T18:00:00Z",
                   "verificationType": "SECRET_WORD",
+                  "slots": 10,
                   "secretWord": "%s"
                 }
                 """.formatted(title, secretWord);

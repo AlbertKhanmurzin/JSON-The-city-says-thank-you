@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient;
 import ru.kazan.citythanks.moderation.CheckFixtures;
 import ru.kazan.citythanks.moderation.domain.CheckResult;
 import ru.kazan.citythanks.moderation.domain.agent.AgentResponse;
+import ru.kazan.citythanks.moderation.domain.agent.AgentResponseValidator;
 import ru.kazan.citythanks.moderation.domain.agent.ModerationAgentException;
 import ru.kazan.citythanks.moderation.domain.agent.ModerationPrompt;
 import ru.kazan.citythanks.moderation.domain.agent.ModerationPromptBuilder;
@@ -66,6 +67,76 @@ class OllamaAgentTest {
     }
 
     @Test
+    void sendsStructuredOutputAndDeterministicOptions() throws Exception {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        OllamaAgent agent = new OllamaAgent(
+                builder.build(),
+                CHAT_URL,
+                "qwen2.5:7b",
+                new AgentResponseJsonParser(objectMapper),
+                validator(),
+                new OllamaAgentSettings(OllamaResponseSchema.jsonSchema(), 0.0, 42, 1024, 0)
+        );
+        server.expect(requestTo(CHAT_URL))
+                .andExpect(content().string(containsString("\"format\":{")))
+                .andExpect(content().string(containsString("\"temperature\":0.0")))
+                .andExpect(content().string(containsString("\"seed\":42")))
+                .andExpect(content().string(containsString("\"num_predict\":1024")))
+                .andExpect(content().string(containsString(
+                        "\"required\":[\"verdict\",\"summary\",\"reasoning\",\"riskFlags\",\"organizerComment\"]")))
+                .andExpect(content().string(containsString("\"additionalProperties\":false")))
+                .andRespond(withSuccess(chatJson("""
+                        {"verdict":"ALLOW","summary":"Ок","reasoning":"Ок","riskFlags":[],"organizerComment":null}
+                        """), MediaType.APPLICATION_JSON));
+
+        AgentResponse response = agent.assess(prompt(CheckFixtures.survey()));
+
+        server.verify();
+        assertThat(response.verdict()).isEqualTo("ALLOW");
+    }
+
+    @Test
+    void rejectsInvalidGenerationSettings() {
+        assertThatThrownBy(() -> new OllamaAgentSettings(
+                OllamaResponseSchema.jsonSchema(), 0.0, 42, 0, 0
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("num-predict");
+        assertThatThrownBy(() -> new OllamaAgentSettings(
+                OllamaResponseSchema.jsonSchema(), 0.0, 42, 1024, -1
+        )).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("retries");
+    }
+
+    @Test
+    void retriesOnceWhenResponseIsInvalid() throws Exception {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        OllamaAgent agent = new OllamaAgent(
+                builder.build(),
+                CHAT_URL,
+                "qwen2.5:7b",
+                new AgentResponseJsonParser(objectMapper),
+                validator(),
+                new OllamaAgentSettings("json", 0.0, 42, 1024, 1)
+        );
+        server.expect(requestTo(CHAT_URL))
+                .andExpect(content().string(not(containsString("Предыдущий ответ не прошёл проверку"))))
+                .andRespond(withSuccess(chatJson("{}"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(CHAT_URL))
+                .andExpect(content().string(containsString("Предыдущий ответ не прошёл проверку")))
+                .andExpect(content().string(containsString("для REVIEW заполни organizerComment")))
+                .andRespond(withSuccess(chatJson("""
+                        {"verdict":"ALLOW","summary":"Ок","reasoning":"Ок","riskFlags":[],"organizerComment":null}
+                        """), MediaType.APPLICATION_JSON));
+
+        AgentResponse response = agent.assess(prompt(CheckFixtures.survey()));
+
+        server.verify();
+        assertThat(response.verdict()).isEqualTo("ALLOW");
+    }
+
+    @Test
     void sendsEscapedOrganizerTextToProvider() throws Exception {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
@@ -87,6 +158,28 @@ class OllamaAgentTest {
 
         agent.assess(prompt(CheckFixtures.withTitle(CheckFixtures.survey(), maliciousTitle)));
 
+        server.verify();
+    }
+
+    @Test
+    void doesNotRetryNetworkError() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        OllamaAgent agent = new OllamaAgent(
+                builder.build(),
+                CHAT_URL,
+                "qwen2.5:7b",
+                new AgentResponseJsonParser(objectMapper),
+                validator(),
+                new OllamaAgentSettings("json", 0.0, 42, 1024, 1)
+        );
+        server.expect(requestTo(CHAT_URL))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        assertThatThrownBy(() -> agent.assess(prompt(CheckFixtures.survey())))
+                .isInstanceOfSatisfying(ModerationAgentException.class,
+                        exception -> assertThat(exception.reason())
+                                .isEqualTo(ModerationAgentException.Reason.UNAVAILABLE));
         server.verify();
     }
 
@@ -116,6 +209,10 @@ class OllamaAgentTest {
                 version,
                 List.of(CheckResult.pass("required_fields"))
         );
+    }
+
+    private AgentResponseValidator validator() {
+        return new AgentResponseValidator(new VerdictRegistryConfiguration().verdictRegistry());
     }
 
     private String chatJson(String agentJson) throws Exception {

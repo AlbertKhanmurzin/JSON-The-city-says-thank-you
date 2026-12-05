@@ -231,7 +231,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 now.plus(Duration.ofDays(7)),
                 VerificationType.SECRET_WORD,
                 null,
-                null,
+                20,
                 "КАЗАНЬ"
         ));
         publish(secretWordId);

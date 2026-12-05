@@ -11,6 +11,7 @@ public record ModerationEventDetailResponse(
         boolean isNew,
         boolean isChanged,
         String group,
+        ModerationBucket bucket,
         boolean agentNoIssues,
         ModerationVersionData currentVersionData,
         ModerationDecisionData activeDecision,
